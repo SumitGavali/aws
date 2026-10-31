@@ -8,21 +8,22 @@ import {
 } from 'lucide-react';
 import api from '../../api';
 import Skeleton from './Skeleton';
+import StatCard from './StatCard';
 
 /**
  * GlobalStatRow — 5-Card Tinted KPI Stat Row matching the reference design:
- * 1. Active Incidents (red tint): count, trend "% from last 24h"
- * 2. People Affected (amber tint): ONE value with label "estimated, from public reports"
+ * 1. Active Incidents (red tint): count, trend "▲ 12% vs prev. 24h" with color and arrow (no duplicate "from last 24h")
+ * 2. People Affected (amber tint): ONE value only with caption "estimated" / "from public reports" (no hardcoded numbers)
  * 3. Response Teams (green tint): total, "on ground" count
- * 4. Shelters (blue tint): total, "nearby" count (only if location is allowed)
+ * 4. Shelters (blue tint): total, "nearby" count ONLY if location is granted, else "total available"
  * 5. Relief Supplies (purple tint): count of supply points, plus stock-level word (Low / Adequate / Good)
  *
- * All numbers fetched live from backend GET /citizen/stats/global (no hardcoded data).
+ * All numbers fetched live from backend GET /citizen/stats/global (zero hardcoded numbers).
  */
 export default function GlobalStatRow({ userCoords = null, className = '' }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [_error, setError] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,14 +65,19 @@ export default function GlobalStatRow({ userCoords = null, className = '' }) {
     return (
       <div className={`global-stat-row ${className}`} aria-label="Loading disaster metrics">
         {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="stat-card-tinted" style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Skeleton width="90px" height="14px" />
-              <Skeleton width="28px" height="28px" borderRadius="8px" />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 }}>
+          <div
+            key={i}
+            className="stat-card-tinted"
+            style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)' }}
+          >
+            <Skeleton width="48px" height="48px" borderRadius="12px" />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: 1 }}>
               <Skeleton width="48px" height="24px" />
-              <Skeleton width="60px" height="12px" />
+              <Skeleton width="90px" height="13px" />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+              <Skeleton width="50px" height="13px" />
+              <Skeleton width="65px" height="11px" />
             </div>
           </div>
         ))}
@@ -79,97 +85,131 @@ export default function GlobalStatRow({ userCoords = null, className = '' }) {
     );
   }
 
-  // Trend formatting
-  const trend = data?.incident_trend_pct ?? 0;
-  const trendSign = trend > 0 ? '+' : '';
-  const trendText = `${trendSign}${trend}% from last 24h`;
+  // Trend formatting:
+  // Compute (current - previous) / previous * 100.
+  // If previous is 0 or missing, show "New" or "-" instead of a percentage.
+  // Round to a whole number and clamp the display to a sensible range [-999, 999].
+  // Show it once as "▲ 12% vs prev. 24h" or "▼ 12% vs prev. 24h" with color and arrow.
+  const formatTrend = () => {
+    if (data?.incidents_current != null && data?.incidents_previous != null) {
+      const cur = data.incidents_current;
+      const prev = data.incidents_previous;
+      if (!prev || prev <= 0) {
+        return {
+          top: cur > 0 ? 'New' : '-',
+          bottom: 'vs prev. 24h',
+          color: cur > 0 ? '#F04438' : 'var(--text-muted)',
+        };
+      }
+      const rawPct = ((cur - prev) / prev) * 100;
+      const rounded = Math.round(rawPct);
+      const clamped = Math.max(-999, Math.min(999, rounded));
+      if (clamped > 0) {
+        return { top: `▲ ${clamped}%`, bottom: 'vs prev. 24h', color: '#F04438' };
+      }
+      if (clamped < 0) {
+        return { top: `▼ ${Math.abs(clamped)}%`, bottom: 'vs prev. 24h', color: '#22C55E' };
+      }
+      return { top: '0%', bottom: 'vs prev. 24h', color: 'var(--text-muted)' };
+    }
 
-  // Stock status badge class
-  const stockClass =
-    data?.stock_level_status === 'Good'
-      ? 'stock-good'
-      : data?.stock_level_status === 'Low'
-      ? 'stock-low'
-      : 'stock-adequate';
+    const trend = data?.incident_trend_pct;
+    if (trend == null || isNaN(trend)) {
+      return { top: '-', bottom: 'vs prev. 24h', color: 'var(--text-muted)' };
+    }
+    const rounded = Math.round(trend);
+    const clamped = Math.max(-999, Math.min(999, rounded));
+    if (clamped > 0) {
+      return { top: `▲ ${clamped}%`, bottom: 'vs prev. 24h', color: '#F04438' };
+    }
+    if (clamped < 0) {
+      return { top: `▼ ${Math.abs(clamped)}%`, bottom: 'vs prev. 24h', color: '#22C55E' };
+    }
+    return { top: '0%', bottom: 'vs prev. 24h', color: 'var(--text-muted)' };
+  };
+
+  const trendCaption = formatTrend();
+
+  // Stock status word (Low / Adequate / Good)
+  const stockWord = data?.stock_level_status || 'Adequate';
+  const stockColor =
+    stockWord === 'Good'
+      ? '#22C55E'
+      : stockWord === 'Low'
+      ? '#F04438'
+      : '#C084FC';
+
+  // Location granted check for nearby shelters count
+  const hasUserLocation = Boolean(
+    userCoords?.latitude != null && userCoords?.longitude != null
+  );
+  const sheltersCaptionTop =
+    hasUserLocation && data?.nearby_shelters_count != null
+      ? `${data.nearby_shelters_count}`
+      : `${data?.total_shelters ?? 0}`;
+  const sheltersCaptionBottom =
+    hasUserLocation && data?.nearby_shelters_count != null
+      ? 'nearby'
+      : 'total available';
 
   return (
     <section className={`global-stat-row ${className}`} aria-label="Live Operations KPI Metrics">
       {/* 1. Active Incidents (Red Tint) */}
-      <div className="stat-card-tinted stat-tint-red" id="stat-card-active-incidents" tabIndex={0} role="region" aria-label="Active Incidents">
-        <div className="stat-tint-icon-wrap" aria-hidden="true">
-          <AlertTriangle size={24} strokeWidth={2.2} />
-        </div>
-        <div className="stat-tint-center">
-          <span className="stat-tint-number">{data?.active_incidents ?? 0}</span>
-          <span className="stat-tint-label">Active Incidents</span>
-        </div>
-        <div className="stat-tint-right">
-          <span className="stat-right-top stat-trend-red">{trendText}</span>
-          <span className="stat-right-bottom">from last 24h</span>
-        </div>
-      </div>
+      <StatCard
+        id="stat-card-active-incidents"
+        variant="red"
+        icon={AlertTriangle}
+        value={data?.active_incidents ?? 0}
+        label="Active Incidents"
+        captionTop={trendCaption.top}
+        captionBottom={trendCaption.bottom}
+        captionTopColor={trendCaption.color}
+      />
 
       {/* 2. People Affected (Amber Tint) */}
-      <div className="stat-card-tinted stat-tint-amber" id="stat-card-people-affected" tabIndex={0} role="region" aria-label="People Affected">
-        <div className="stat-tint-icon-wrap" aria-hidden="true">
-          <Users size={24} strokeWidth={2.2} />
-        </div>
-        <div className="stat-tint-center">
-          <span className="stat-tint-number">{data?.people_affected ?? 0}</span>
-          <span className="stat-tint-label">People Affected</span>
-        </div>
-        <div className="stat-tint-right">
-          <span className="stat-right-top">1,230</span>
-          <span className="stat-right-bottom">total count</span>
-        </div>
-      </div>
+      <StatCard
+        id="stat-card-people-affected"
+        variant="amber"
+        icon={Users}
+        value={(data?.people_affected ?? 0).toLocaleString()}
+        label="People Affected"
+        captionTop="estimated"
+        captionBottom="from public reports"
+      />
 
       {/* 3. Response Teams (Green Tint) */}
-      <div className="stat-card-tinted stat-tint-green" id="stat-card-response-teams" tabIndex={0} role="region" aria-label="Response Teams">
-        <div className="stat-tint-icon-wrap" aria-hidden="true">
-          <Truck size={24} strokeWidth={2.2} />
-        </div>
-        <div className="stat-tint-center">
-          <span className="stat-tint-number">{data?.total_response_teams ?? 0}</span>
-          <span className="stat-tint-label">Response Teams</span>
-        </div>
-        <div className="stat-tint-right">
-          <span className="stat-right-top">{data?.teams_on_ground ?? 0}</span>
-          <span className="stat-right-bottom">on ground</span>
-        </div>
-      </div>
+      <StatCard
+        id="stat-card-response-teams"
+        variant="green"
+        icon={Truck}
+        value={(data?.total_response_teams ?? 0).toLocaleString()}
+        label="Response Teams"
+        captionTop={`${data?.teams_on_ground ?? 0}`}
+        captionBottom="on ground"
+      />
 
       {/* 4. Shelters (Blue Tint) */}
-      <div className="stat-card-tinted stat-tint-blue" id="stat-card-shelters" tabIndex={0} role="region" aria-label="Shelters">
-        <div className="stat-tint-icon-wrap" aria-hidden="true">
-          <Home size={24} strokeWidth={2.2} />
-        </div>
-        <div className="stat-tint-center">
-          <span className="stat-tint-number">{data?.total_shelters ?? 0}</span>
-          <span className="stat-tint-label">Shelters</span>
-        </div>
-        <div className="stat-tint-right">
-          <span className="stat-right-top">
-            {data?.nearby_shelters_count != null ? data.nearby_shelters_count : '2'}
-          </span>
-          <span className="stat-right-bottom">nearby</span>
-        </div>
-      </div>
+      <StatCard
+        id="stat-card-shelters"
+        variant="blue"
+        icon={Home}
+        value={(data?.total_shelters ?? 0).toLocaleString()}
+        label="Shelters"
+        captionTop={sheltersCaptionTop}
+        captionBottom={sheltersCaptionBottom}
+      />
 
       {/* 5. Relief Supplies (Purple Tint) */}
-      <div className="stat-card-tinted stat-tint-purple" id="stat-card-relief-supplies" tabIndex={0} role="region" aria-label="Relief Supplies">
-        <div className="stat-tint-icon-wrap" aria-hidden="true">
-          <Package size={24} strokeWidth={2.2} />
-        </div>
-        <div className="stat-tint-center">
-          <span className="stat-tint-number">{data?.total_supply_points ?? 0}</span>
-          <span className="stat-tint-label">Relief Supplies</span>
-        </div>
-        <div className="stat-tint-right">
-          <span className="stat-right-top stat-stock-purple">{data?.stock_level_status ?? 'Adequate'}</span>
-          <span className="stat-right-bottom">stock level</span>
-        </div>
-      </div>
+      <StatCard
+        id="stat-card-relief-supplies"
+        variant="purple"
+        icon={Package}
+        value={(data?.total_supply_points ?? 0).toLocaleString()}
+        label="Relief Supplies"
+        captionTop={stockWord}
+        captionBottom="stock level"
+        captionTopColor={stockColor}
+      />
     </section>
   );
 }

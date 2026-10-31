@@ -67,7 +67,7 @@ function uploadWithProgress(url, method, body, contentType, onProgress) {
     if (contentType) xhr.setRequestHeader('Content-Type', contentType);
 
     // For local direct upload, send auth token
-    const token = localStorage.getItem('token');
+    const token = typeof window !== 'undefined' ? sessionStorage.getItem('token') : null;
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
     xhr.upload.addEventListener('progress', (e) => {

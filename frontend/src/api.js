@@ -6,7 +6,7 @@
 const BASE = import.meta.env.VITE_API_URL || '';
 
 function authHeaders() {
-  const token = localStorage.getItem('token');
+  const token = typeof window !== 'undefined' ? sessionStorage.getItem('token') : null;
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -22,7 +22,21 @@ async function request(method, path, body = null) {
 
   // Shared 401 response interceptor
   if (res.status === 401) {
-    localStorage.removeItem('token');
+    try {
+      sessionStorage.removeItem('token');
+      localStorage.removeItem('token');
+    } catch {
+      /* ignore */
+    }
+
+    // Let login/register form handle invalid credentials
+    if (path.startsWith('/auth/login') || path.startsWith('/auth/register')) {
+      const data = await res.json().catch(() => ({}));
+      const error = new Error(data.detail || 'Invalid email or password');
+      error.status = 401;
+      throw error;
+    }
+
     // If not already on /login, redirect with session expired message
     if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
       const msg = encodeURIComponent('Session expired, please sign in again');

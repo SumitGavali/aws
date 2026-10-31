@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ShieldAlert, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button, Input } from '../components/ui';
 
 export default function LoginPage() {
-  const { login, register } = useAuth();
+  const { user, login, register, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isRegister, setIsRegister] = useState(false);
@@ -14,6 +14,12 @@ export default function LoginPage() {
   const queryMessage = new URLSearchParams(location.search).get('message');
   const [error, setError] = useState(queryMessage || '');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      navigate(user.role === 'citizen' ? '/citizen' : '/admin', { replace: true });
+    }
+  }, [user, authLoading, navigate]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 

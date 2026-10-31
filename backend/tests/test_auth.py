@@ -256,3 +256,32 @@ async def test_citizen_cannot_update_status(client: AsyncClient):
         headers=_auth(token),
     )
     assert r.status_code == 403
+
+
+async def test_access_token_expiry_configured_to_60_minutes():
+    """Verify that JWT access token expiration is set to 60 minutes."""
+    from datetime import timedelta
+    from app.config import get_settings
+    from app.auth import decode_access_token
+    import time
+
+    settings = get_settings()
+    assert settings.ACCESS_TOKEN_EXPIRE_MINUTES == 60
+
+    token = create_access_token({"sub": "999", "role": "citizen"})
+    payload = decode_access_token(token)
+    assert payload is not None
+    assert "exp" in payload
+    # Expiry should be ~3600 seconds from now (allow +/- 5 seconds)
+    exp = payload["exp"]
+    now = time.time()
+    assert 3590 <= (exp - now) <= 3610
+
+
+async def test_expired_token_returns_401(client: AsyncClient):
+    """An expired JWT passed to /auth/me must return 401 Unauthorized."""
+    from datetime import timedelta
+    expired_token = create_access_token({"sub": "1", "role": "citizen"}, expires_delta=timedelta(seconds=-10))
+    r = await client.get("/auth/me", headers=_auth(expired_token))
+    assert r.status_code == 401
+    assert "invalid or expired token" in r.json()["detail"].lower()

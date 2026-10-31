@@ -855,7 +855,7 @@ export default function LiveMap({ adminMode: propAdminMode }) {
       )}
 
       {/* Mobile/Tablet Switcher */}
-      <div className="map-view-switcher" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+      <div className="map-view-switcher">
         <div style={{ display: 'flex', gap: 6 }}>
           <button
             type="button"

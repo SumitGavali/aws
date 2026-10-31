@@ -8,7 +8,7 @@ export function useBellCount() {
   const timerRef = useRef(null);
 
   const refresh = useCallback(async () => {
-    const token = localStorage.getItem('token');
+    const token = typeof window !== 'undefined' ? sessionStorage.getItem('token') : null;
     if (!token) {
       setCount(0);
       return;

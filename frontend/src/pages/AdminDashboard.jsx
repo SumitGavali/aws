@@ -33,6 +33,8 @@ import {
   Button,
   EmptyState,
   SkeletonTableRow,
+  Skeleton,
+  StatCard,
   formatRelativeTime,
   formatFullTime,
 } from '../components/ui';
@@ -131,7 +133,7 @@ export default function AdminDashboard() {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'flex-start',
-          marginBottom: 20,
+          marginBottom: 16,
           flexWrap: 'wrap',
           gap: 12,
         }}
@@ -212,17 +214,21 @@ export default function AdminDashboard() {
 
       {/* 5 Tinted StatCards (Total, Pending, Active, Resolved, Critical) */}
       {loading ? (
-        <div className="global-stat-row" style={{ marginBottom: 20 }}>
+        <div className="global-stat-row" style={{ marginBottom: 16 }}>
           {[1, 2, 3, 4, 5].map((i) => (
             <div
               key={i}
               className="stat-card-tinted"
-              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', minHeight: 88 }}
+              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', minHeight: 84 }}
             >
-              <div style={{ width: 48, height: 48, borderRadius: 12, background: 'var(--bg-surface-active)' }} />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
-                <div style={{ width: 40, height: 24, borderRadius: 4, background: 'var(--bg-surface-active)' }} />
-                <div style={{ width: 70, height: 12, borderRadius: 4, background: 'var(--bg-surface-active)' }} />
+              <Skeleton width="48px" height="48px" borderRadius="12px" />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: 1 }}>
+                <Skeleton width="48px" height="24px" />
+                <Skeleton width="90px" height="13px" />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                <Skeleton width="50px" height="13px" />
+                <Skeleton width="65px" height="11px" />
               </div>
             </div>
           ))}
@@ -230,130 +236,74 @@ export default function AdminDashboard() {
       ) : (
         <section
           className="global-stat-row"
-          style={{ marginBottom: 20 }}
+          style={{ marginBottom: 16 }}
           aria-label="Operations KPI Metrics"
         >
           {/* 1. Total (Blue / Cyan Tint) */}
-          <div
-            className="stat-card-tinted stat-tint-blue"
+          <StatCard
             id="stat-card-total-incidents"
-            tabIndex={0}
-            role="button"
+            variant="blue"
+            icon={Inbox}
+            value={(data?.total_incidents ?? 0).toLocaleString()}
+            label="Total Incidents"
+            captionTop="All time"
+            captionBottom="all records"
             onClick={() => navigate('/admin/incidents')}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate('/admin/incidents')}
-            style={{ cursor: 'pointer' }}
-            aria-label="Total Incidents: click to view in Incident Management"
-          >
-            <div className="stat-tint-icon-wrap" aria-hidden="true">
-              <Inbox size={22} strokeWidth={2.2} />
-            </div>
-            <div className="stat-tint-center">
-              <span className="stat-tint-number">{data?.total_incidents ?? 0}</span>
-              <span className="stat-tint-label">Total Incidents</span>
-            </div>
-            <div className="stat-tint-right">
-              <span className="stat-right-top">All time</span>
-              <span className="stat-right-bottom">all records</span>
-            </div>
-          </div>
+            ariaLabel="Total Incidents: click to view in Incident Management"
+          />
 
           {/* 2. Pending (Amber Tint) */}
-          <div
-            className="stat-card-tinted stat-tint-amber"
+          <StatCard
             id="stat-card-pending-reports"
-            tabIndex={0}
-            role="button"
+            variant="amber"
+            icon={Clock}
+            value={(data?.pending_reports ?? 0).toLocaleString()}
+            label="Pending"
+            captionTop="Awaiting"
+            captionBottom="triage check"
             onClick={() => navigate('/admin/incidents?status=pending')}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate('/admin/incidents?status=pending')}
-            style={{ cursor: 'pointer' }}
-            aria-label="Pending Reports: click to filter Incident Management"
-          >
-            <div className="stat-tint-icon-wrap" aria-hidden="true">
-              <Clock size={22} strokeWidth={2.2} />
-            </div>
-            <div className="stat-tint-center">
-              <span className="stat-tint-number">{data?.pending_reports ?? 0}</span>
-              <span className="stat-tint-label">Pending</span>
-            </div>
-            <div className="stat-tint-right">
-              <span className="stat-right-top">Awaiting</span>
-              <span className="stat-right-bottom">triage check</span>
-            </div>
-          </div>
+            ariaLabel="Pending Reports: click to filter Incident Management"
+          />
 
           {/* 3. Active (Purple Tint) */}
-          <div
-            className="stat-card-tinted stat-tint-purple"
+          <StatCard
             id="stat-card-active-emergencies"
-            tabIndex={0}
-            role="button"
+            variant="purple"
+            icon={Zap}
+            value={(data?.active_emergencies ?? 0).toLocaleString()}
+            label="Active"
+            captionTop="In action"
+            captionBottom="units dispatched"
             onClick={() => navigate('/admin/incidents?status=active')}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate('/admin/incidents?status=active')}
-            style={{ cursor: 'pointer' }}
-            aria-label="Active Emergencies: click to filter Incident Management"
-          >
-            <div className="stat-tint-icon-wrap" aria-hidden="true">
-              <Zap size={22} strokeWidth={2.2} />
-            </div>
-            <div className="stat-tint-center">
-              <span className="stat-tint-number">{data?.active_emergencies ?? 0}</span>
-              <span className="stat-tint-label">Active</span>
-            </div>
-            <div className="stat-tint-right">
-              <span className="stat-right-top">In action</span>
-              <span className="stat-right-bottom">units dispatched</span>
-            </div>
-          </div>
+            ariaLabel="Active Emergencies: click to filter Incident Management"
+          />
 
           {/* 4. Resolved (Green Tint) */}
-          <div
-            className="stat-card-tinted stat-tint-green"
+          <StatCard
             id="stat-card-resolved-cases"
-            tabIndex={0}
-            role="button"
+            variant="green"
+            icon={CheckCircle2}
+            value={(data?.resolved_cases ?? 0).toLocaleString()}
+            label="Resolved"
+            captionTop="Closed"
+            captionBottom="stabilized"
             onClick={() => navigate('/admin/incidents?status=resolved')}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate('/admin/incidents?status=resolved')}
-            style={{ cursor: 'pointer' }}
-            aria-label="Resolved Cases: click to filter Incident Management"
-          >
-            <div className="stat-tint-icon-wrap" aria-hidden="true">
-              <CheckCircle2 size={22} strokeWidth={2.2} />
-            </div>
-            <div className="stat-tint-center">
-              <span className="stat-tint-number">{data?.resolved_cases ?? 0}</span>
-              <span className="stat-tint-label">Resolved</span>
-            </div>
-            <div className="stat-tint-right">
-              <span className="stat-right-top">Closed</span>
-              <span className="stat-right-bottom">stabilized</span>
-            </div>
-          </div>
+            ariaLabel="Resolved Cases: click to filter Incident Management"
+          />
 
           {/* 5. Critical (Red Tint) */}
-          <div
-            className="stat-card-tinted stat-tint-red"
+          <StatCard
             id="stat-card-critical-alerts"
-            tabIndex={0}
-            role="button"
+            variant="red"
+            icon={AlertTriangle}
+            value={(data?.critical_alerts ?? 0).toLocaleString()}
+            label="Critical"
+            captionTop="Urgent"
+            captionBottom="high triage"
+            captionTopColor="var(--color-critical)"
             onClick={() => navigate('/admin/incidents?priority=critical')}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && navigate('/admin/incidents?priority=critical')}
-            style={{ cursor: 'pointer' }}
-            aria-label="Critical Alerts: click to filter Incident Management"
-          >
-            <div className="stat-tint-icon-wrap" aria-hidden="true">
-              <AlertTriangle size={22} strokeWidth={2.2} />
-            </div>
-            <div className="stat-tint-center">
-              <span className="stat-tint-number">{data?.critical_alerts ?? 0}</span>
-              <span className="stat-tint-label">Critical</span>
-            </div>
-            <div className="stat-tint-right">
-              <span className="stat-right-top" style={{ color: 'var(--color-critical)' }}>
-                Urgent
-              </span>
-              <span className="stat-right-bottom">high triage</span>
-            </div>
-          </div>
+            ariaLabel="Critical Alerts: click to filter Incident Management"
+          />
         </section>
       )}
 
