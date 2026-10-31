@@ -1,4 +1,4 @@
-﻿"""
+"""
 NotificationService — creates in-app notifications on incident lifecycle events.
 
 All notification creation is centralized here so that a future SNS publish step
@@ -19,7 +19,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
-from app.models import Incident, Notification, User
+from app.models import Incident, Notification, User, Announcement
 
 logger = logging.getLogger(__name__)
 
@@ -129,3 +129,24 @@ class NotificationService:
             notif_type, reporter_id, incident.id, old_status, new_status,
         )
         return notification
+
+    async def broadcast_announcement(self, announcement: Announcement) -> None:
+        """
+        Sends an emergency broadcast announcement.
+        All announcement distribution logic is centralized here.
+
+        TODO: Plug in Amazon SNS publish to notify subscribed mobile devices, emails, and SMS.
+        When AWS integration is enabled (USE_AWS=True) in production:
+            1. Initialize boto3 SNS client with settings.AWS_REGION.
+            2. Call sns_client.publish(...) targeting settings.SNS_TOPIC_ARN with:
+               Subject=f"[{announcement.severity.upper()}] {announcement.title}"
+               Message=announcement.message
+               MessageAttributes={"severity": {"DataType": "String", "StringValue": announcement.severity}}
+        """
+        logger.info(
+            "[NotificationService] Announcement broadcasted: id=%s severity=%s title='%s' active=%s",
+            announcement.id,
+            announcement.severity,
+            announcement.title,
+            announcement.is_active,
+        )

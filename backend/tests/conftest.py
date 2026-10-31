@@ -1,8 +1,7 @@
 """
-Shared test fixtures: in-memory SQLite async engine + test client.
+Shared test fixtures: SQLite async engine + test client.
 """
 
-import asyncio
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
@@ -23,13 +22,6 @@ engine_test = create_async_engine(
     connect_args={"check_same_thread": False},
 )
 async_session_test = async_sessionmaker(engine_test, class_=AsyncSession, expire_on_commit=False)
-
-
-@pytest.fixture(scope="session")
-def event_loop():
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
 
 
 @pytest_asyncio.fixture(autouse=True)

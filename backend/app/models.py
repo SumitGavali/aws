@@ -241,6 +241,28 @@ class Notification(Base):
     incident = relationship("Incident", back_populates="notifications")
 
 
+class Announcement(Base):
+    """
+    Emergency broadcast announcements table:
+    id, title, message, severity (info|warning|critical), source,
+    created_by, expires_at, is_active, created_at, updated_at
+    """
+    __tablename__ = "announcements"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(200), nullable=False)
+    message = Column(Text, nullable=False)
+    severity = Column(String(20), default="info", nullable=False)  # info | warning | critical
+    source = Column(String(150), default="Emergency Operations Center", nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, index=True)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+    creator = relationship("User", foreign_keys=[created_by])
+
+
 class Place(Base):
     """
     Places table:

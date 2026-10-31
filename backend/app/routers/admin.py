@@ -8,7 +8,7 @@ from typing import Optional, List, Dict, Any
 import math
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Request, status as http_status
-from sqlalchemy import func, select, or_
+from sqlalchemy import func, select, or_, cast, String
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -33,6 +33,8 @@ from app.models import (
     Supply,
     SupplyCategoryEnum,
     IncidentSupplyAllocation,
+    Announcement,
+    Notification,
 )
 from app.schemas import (
     AuditLogListResponse,
@@ -72,6 +74,11 @@ from app.schemas import (
     IncidentAssignResourcesRequest,
     IncidentAssignResourcesResponse,
     IncidentReleaseResourcesResponse,
+    AnnouncementCreate,
+    AnnouncementUpdate,
+    AnnouncementAdminOut,
+    AdminSystemNotificationOut,
+    AdminSystemNotificationListResponse,
 )
 from app.audit import record_audit_event
 from app.services.notification_service import NotificationService
@@ -191,7 +198,8 @@ async def get_admin_overview(
 @router.get("/audit-log", response_model=AuditLogListResponse)
 async def get_audit_log(
     page: int = Query(1, ge=1, description="Page number"),
-    limit: int = Query(50, ge=1, le=100, description="Items per page"),
+    limit: int = Query(50, ge=1, le=200, description="Items per page"),
+    search: Optional[str] = Query(None, description="Search query across action, target, actor, details"),
     action: Optional[str] = Query(None, description="Filter by audit action pattern"),
     entity_type: Optional[str] = Query(None, description="Filter by entity type"),
     actor_id: Optional[int] = Query(None, description="Filter by actor user ID"),
@@ -202,10 +210,24 @@ async def get_audit_log(
 ):
     """
     Returns paginated audit trail logs for administrative oversight.
+    Read-only security ledger.
     Requires admin privileges.
     """
     query = select(AuditLog).options(selectinload(AuditLog.actor))
     count_query = select(func.count(AuditLog.id))
+
+    if search:
+        s = f"%{search.strip()}%"
+        search_filter = or_(
+            AuditLog.action.ilike(s),
+            AuditLog.entity_type.ilike(s),
+            AuditLog.actor_role.ilike(s),
+            AuditLog.ip_address.ilike(s),
+            cast(AuditLog.entity_id, String).ilike(s),
+            cast(AuditLog.details, String).ilike(s),
+        )
+        query = query.where(search_filter)
+        count_query = count_query.where(search_filter)
 
     if action:
         query = query.where(AuditLog.action.ilike(f"%{action}%"))
@@ -2063,4 +2085,340 @@ async def release_incident_resources(
         freed_teams=len(freed_teams),
         freed_vehicles=len(freed_veh),
         message=f"Successfully freed {len(freed_teams)} team(s) and {len(freed_veh)} vehicle(s) from incident {incident.public_code}",
+    )
+
+
+
+# ════════════════════════════════════════════════════════════════════
+# ── Announcements & Broadcasts (/admin/announcements/*) ────────────
+# ════════════════════════════════════════════════════════════════════
+
+@router.get("/announcements", response_model=List[AnnouncementAdminOut])
+async def list_admin_announcements(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    """
+    List all emergency announcements, including inactive and expired ones.
+    Admin only.
+    """
+    stmt = (
+        select(Announcement)
+        .options(selectinload(Announcement.creator))
+        .order_by(Announcement.created_at.desc())
+    )
+    res = await db.execute(stmt)
+    items = res.scalars().all()
+
+    out = []
+    for a in items:
+        creator_name = a.creator.full_name if a.creator else None
+        out.append(
+            AnnouncementAdminOut(
+                id=a.id,
+                title=a.title,
+                message=a.message,
+                severity=a.severity,
+                source=a.source,
+                created_by=a.created_by,
+                creator_name=creator_name,
+                expires_at=a.expires_at,
+                is_active=a.is_active,
+                created_at=a.created_at,
+                updated_at=a.updated_at,
+            )
+        )
+    return out
+
+
+@router.post("/announcements", response_model=AnnouncementAdminOut, status_code=http_status.HTTP_201_CREATED)
+async def create_admin_announcement(
+    body: AnnouncementCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    """
+    Publish an emergency broadcast announcement.
+    Invokes NotificationService.broadcast_announcement and records an audit log.
+    Admin only.
+    """
+    ann = Announcement(
+        title=body.title.strip(),
+        message=body.message.strip(),
+        severity=body.severity.strip().lower(),
+        source=body.source.strip() if body.source else "Emergency Operations Center",
+        created_by=current_user.id,
+        expires_at=body.expires_at,
+        is_active=True,
+    )
+    db.add(ann)
+    await db.commit()
+    await db.refresh(ann)
+
+    # Dispatch broadcast through centralized service (TODO: Amazon SNS)
+    notif_svc = NotificationService(db)
+    await notif_svc.broadcast_announcement(ann)
+
+    await record_audit_event(
+        db,
+        action="announcement.created",
+        actor_id=current_user.id,
+        actor_role=current_user.role.value if hasattr(current_user.role, 'value') else str(current_user.role),
+        entity_type="announcement",
+        entity_id=ann.id,
+        details={
+            "title": ann.title,
+            "severity": ann.severity,
+            "source": ann.source,
+            "expires_at": ann.expires_at.isoformat() if ann.expires_at else None,
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+    await db.commit()
+
+    return AnnouncementAdminOut(
+        id=ann.id,
+        title=ann.title,
+        message=ann.message,
+        severity=ann.severity,
+        source=ann.source,
+        created_by=ann.created_by,
+        creator_name=current_user.full_name,
+        expires_at=ann.expires_at,
+        is_active=ann.is_active,
+        created_at=ann.created_at,
+        updated_at=ann.updated_at,
+    )
+
+
+@router.get("/announcements/{id}", response_model=AnnouncementAdminOut)
+async def get_admin_announcement(
+    id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    stmt = (
+        select(Announcement)
+        .options(selectinload(Announcement.creator))
+        .where(Announcement.id == id)
+    )
+    res = await db.execute(stmt)
+    a = res.scalar_one_or_none()
+    if not a:
+        raise HTTPException(status_code=404, detail="Announcement not found")
+
+    return AnnouncementAdminOut(
+        id=a.id,
+        title=a.title,
+        message=a.message,
+        severity=a.severity,
+        source=a.source,
+        created_by=a.created_by,
+        creator_name=a.creator.full_name if a.creator else None,
+        expires_at=a.expires_at,
+        is_active=a.is_active,
+        created_at=a.created_at,
+        updated_at=a.updated_at,
+    )
+
+
+@router.put("/announcements/{id}", response_model=AnnouncementAdminOut)
+async def update_admin_announcement(
+    id: int,
+    body: AnnouncementUpdate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    stmt = select(Announcement).where(Announcement.id == id)
+    res = await db.execute(stmt)
+    ann = res.scalar_one_or_none()
+    if not ann:
+        raise HTTPException(status_code=404, detail="Announcement not found")
+
+    old_data = {
+        "title": ann.title,
+        "message": ann.message,
+        "severity": ann.severity,
+        "source": ann.source,
+        "expires_at": ann.expires_at.isoformat() if ann.expires_at else None,
+        "is_active": ann.is_active,
+    }
+
+    if body.title is not None:
+        ann.title = body.title.strip()
+    if body.message is not None:
+        ann.message = body.message.strip()
+    if body.severity is not None:
+        ann.severity = body.severity.strip().lower()
+    if body.source is not None:
+        ann.source = body.source.strip()
+    if "expires_at" in body.model_fields_set:
+        ann.expires_at = body.expires_at
+    if body.is_active is not None:
+        ann.is_active = body.is_active
+
+    await record_audit_event(
+        db,
+        action="announcement.updated",
+        actor_id=current_user.id,
+        actor_role=current_user.role.value if hasattr(current_user.role, 'value') else str(current_user.role),
+        entity_type="announcement",
+        entity_id=ann.id,
+        details={
+            "old": old_data,
+            "new": {
+                "title": ann.title,
+                "message": ann.message,
+                "severity": ann.severity,
+                "source": ann.source,
+                "expires_at": ann.expires_at.isoformat() if ann.expires_at else None,
+                "is_active": ann.is_active,
+            },
+        },
+        ip_address=request.client.host if request.client else None,
+    )
+    await db.commit()
+    return await get_admin_announcement(id=ann.id, db=db, current_user=current_user)
+
+
+@router.patch("/announcements/{id}/deactivate", response_model=AnnouncementAdminOut)
+async def deactivate_admin_announcement(
+    id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    stmt = select(Announcement).where(Announcement.id == id)
+    res = await db.execute(stmt)
+    ann = res.scalar_one_or_none()
+    if not ann:
+        raise HTTPException(status_code=404, detail="Announcement not found")
+
+    ann.is_active = False
+
+    await record_audit_event(
+        db,
+        action="announcement.deactivated",
+        actor_id=current_user.id,
+        actor_role=current_user.role.value if hasattr(current_user.role, 'value') else str(current_user.role),
+        entity_type="announcement",
+        entity_id=ann.id,
+        details={"title": ann.title, "severity": ann.severity},
+        ip_address=request.client.host if request.client else None,
+    )
+    await db.commit()
+    return await get_admin_announcement(id=ann.id, db=db, current_user=current_user)
+
+
+@router.delete("/announcements/{id}")
+async def delete_admin_announcement(
+    id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    stmt = select(Announcement).where(Announcement.id == id)
+    res = await db.execute(stmt)
+    ann = res.scalar_one_or_none()
+    if not ann:
+        raise HTTPException(status_code=404, detail="Announcement not found")
+
+    title = ann.title
+    await db.delete(ann)
+    await record_audit_event(
+        db,
+        action="announcement.deleted",
+        actor_id=current_user.id,
+        actor_role=current_user.role.value if hasattr(current_user.role, 'value') else str(current_user.role),
+        entity_type="announcement",
+        entity_id=id,
+        details={"title": title},
+        ip_address=request.client.host if request.client else None,
+    )
+    await db.commit()
+    return {"message": f"Announcement '{title}' deleted successfully", "id": id}
+
+
+# ── System Citizen Updates (Sent Notifications) ────────────────────
+
+@router.get("/notifications/system-updates", response_model=AdminSystemNotificationListResponse)
+async def list_admin_system_notifications(
+    page: int = Query(1, ge=1),
+    limit: int = Query(25, ge=1, le=100),
+    type: Optional[str] = Query(None, description="Filter by notification type"),
+    search: Optional[str] = Query(None, description="Search recipient name, title, or message"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    """
+    List citizen updates sent by the system (status updates, team assignments, resolutions).
+    Admin only.
+    """
+    query = (
+        select(Notification)
+        .options(selectinload(Notification.user), selectinload(Notification.incident))
+    )
+    count_query = select(func.count(Notification.id))
+
+    if type:
+        query = query.where(Notification.type == type)
+        count_query = count_query.where(Notification.type == type)
+
+    if search:
+        s = f"%{search.strip()}%"
+        query = query.where(
+            or_(
+                Notification.title.ilike(s),
+                Notification.message.ilike(s),
+                Notification.type.ilike(s),
+            )
+        )
+        count_query = count_query.where(
+            or_(
+                Notification.title.ilike(s),
+                Notification.message.ilike(s),
+                Notification.type.ilike(s),
+            )
+        )
+
+    total_res = await db.execute(count_query)
+    total = total_res.scalar_one_or_none() or 0
+
+    query = (
+        query.order_by(Notification.created_at.desc(), Notification.id.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+    )
+    res = await db.execute(query)
+    items = res.scalars().all()
+
+    out = []
+    for n in items:
+        recipient_role = (
+            n.user.role.value if n.user and hasattr(n.user.role, 'value') else str(n.user.role) if n.user else None
+        )
+        out.append(
+            AdminSystemNotificationOut(
+                id=n.id,
+                user_id=n.user_id,
+                recipient_name=n.user.full_name if n.user else None,
+                recipient_email=n.user.email if n.user else None,
+                recipient_role=recipient_role,
+                incident_id=n.incident_id,
+                incident_code=n.incident.public_code if n.incident else None,
+                type=n.type,
+                title=n.title,
+                message=n.message,
+                is_read=n.is_read,
+                created_at=n.created_at,
+            )
+        )
+
+    return AdminSystemNotificationListResponse(
+        items=out,
+        total=total,
+        page=page,
+        limit=limit,
     )

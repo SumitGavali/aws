@@ -14,12 +14,12 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status as http_status
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, update, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.deps import get_current_user
-from app.models import Notification, User
+from app.models import Notification, User, Announcement
 from app.schemas import NotificationOut
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -169,12 +169,42 @@ async def mark_all_read(
 # ── Public announcements ──────────────────────────────────────────────────────
 
 @router.get("/announcements", tags=["notifications"])
-async def list_announcements(active_only: bool = Query(True)):
+async def list_announcements(
+    active_only: bool = Query(True),
+    db: AsyncSession = Depends(get_db),
+):
     """
     Public announcements — no authentication required.
-    Returns static advisory data from DDMA / PMC / NDRF.
-    In a production build this would be backed by a database table.
+    Fetches active announcements from the database.
+    Falls back to static defaults if none exist in the database.
     """
+    now = datetime.now(timezone.utc)
+    stmt = select(Announcement).order_by(Announcement.created_at.desc())
+    if active_only:
+        stmt = stmt.where(
+            Announcement.is_active == True,  # noqa: E712
+            or_(Announcement.expires_at.is_(None), Announcement.expires_at > now),
+        )
+    res = await db.execute(stmt)
+    db_items = res.scalars().all()
+
+    if db_items:
+        return [
+            {
+                "id": str(a.id),
+                "raw_id": a.id,
+                "title": a.title,
+                "message": a.message,
+                "severity": a.severity,
+                "source": a.source,
+                "issued_at": a.created_at.isoformat() if a.created_at else now.isoformat(),
+                "created_at": a.created_at.isoformat() if a.created_at else now.isoformat(),
+                "expires_at": a.expires_at.isoformat() if a.expires_at else None,
+                "active": a.is_active,
+            }
+            for a in db_items
+        ]
+
     data = _ANNOUNCEMENTS
     if active_only:
         data = [a for a in data if a.get("active")]

@@ -45,6 +45,8 @@ from app.models import (
     Supply,
     SupplyCategoryEnum,
     IncidentSupplyAllocation,
+    Announcement,
+    AuditLog,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -65,6 +67,8 @@ async def seed_data():
         logger.info("[SEED] Cleaning up existing records...")
         await db.execute(delete(IncidentSupplyAllocation))
         await db.execute(delete(Notification))
+        await db.execute(delete(Announcement))
+        await db.execute(delete(AuditLog))
         await db.execute(delete(StatusHistory))
         await db.execute(delete(Incident))
         await db.execute(delete(Vehicle))
@@ -798,6 +802,151 @@ async def seed_data():
                 created_at=created_time,
             )
             db.add(notif)
+
+        # ── 7. Seed Emergency Broadcast Announcements ────────────────
+        logger.info("[SEED] Seeding emergency broadcast announcements...")
+        announcements_data = [
+            {
+                "title": "IMD Red Alert: Heavy Rainfall Forecast in Pune & Ghats",
+                "message": (
+                    "Continuous heavy downpours expected across Pune city, Pimpri-Chinchwad, "
+                    "and Maval over the next 24–48 hours. Avoid low-lying bridges and waterlogged underpasses."
+                ),
+                "severity": "critical",
+                "source": "District Disaster Management Authority (DDMA), Pune",
+                "expires_at": _now() + timedelta(days=2),
+                "is_active": True,
+                "created_at": _now() - timedelta(hours=6),
+            },
+            {
+                "title": "Khadakwasla Dam: Controlled Water Discharge in Progress",
+                "message": (
+                    "Controlled release of 14,800 cusecs into Mutha River basin. "
+                    "High vigilance advised for riverfront areas along Deccan Gymkhana, Pulachi Wadi, and Sinhagad Road."
+                ),
+                "severity": "warning",
+                "source": "Water Resources Department & PMC Flood Cell",
+                "expires_at": _now() + timedelta(days=1),
+                "is_active": True,
+                "created_at": _now() - timedelta(hours=3),
+            },
+            {
+                "title": "Emergency Control Room & Relief Helpline Numbers",
+                "message": (
+                    "PMC Disaster Helpline: 020-25501269. Police: 112. Fire & Rescue: 101. "
+                    "NDRF Control Room: 1077 (Toll-free). Ambulance: 108."
+                ),
+                "severity": "info",
+                "source": "Pune Smart City Emergency Operations Center (EOC)",
+                "expires_at": None,
+                "is_active": True,
+                "created_at": _now() - timedelta(days=1),
+            },
+            {
+                "title": "NDRF Teams Deployed Across Pune, Nashik & Kolhapur",
+                "message": (
+                    "Six NDRF rescue teams are pre-positioned in flood-prone districts. "
+                    "Citizens in Sangli and Kolhapur should follow evacuation advisories from local authorities."
+                ),
+                "severity": "warning",
+                "source": "National Disaster Response Force (NDRF)",
+                "expires_at": _now() + timedelta(days=3),
+                "is_active": True,
+                "created_at": _now() - timedelta(hours=12),
+            },
+        ]
+
+        for ann_data in announcements_data:
+            ann = Announcement(
+                title=ann_data["title"],
+                message=ann_data["message"],
+                severity=ann_data["severity"],
+                source=ann_data["source"],
+                created_by=admin_user.id,
+                expires_at=ann_data["expires_at"],
+                is_active=ann_data["is_active"],
+                created_at=ann_data["created_at"],
+            )
+            db.add(ann)
+
+        # ── 8. Seed Initial Audit Logs ─────────────────────────────────
+        logger.info("[SEED] Seeding application audit trail logs...")
+        audit_events = [
+            {
+                "action": "incident.status_changed",
+                "entity_type": "incident",
+                "entity_id": 1,
+                "details": {"old_status": "reported", "new_status": "under_review", "note": "Assessing severity and victim headcount"},
+                "created_at": _now() - timedelta(minutes=150),
+            },
+            {
+                "action": "team.assigned",
+                "entity_type": "incident",
+                "entity_id": 1,
+                "details": {"incident_code": "DR-1001", "team_id": 1, "team_name": "Kothrud Rapid Response Unit"},
+                "created_at": _now() - timedelta(minutes=140),
+            },
+            {
+                "action": "incident.resources_dispatched",
+                "entity_type": "incident",
+                "entity_id": 1,
+                "details": {
+                    "incident_code": "DR-1001",
+                    "assigned_team": "Kothrud Rapid Response Unit",
+                    "vehicles": ["MH-12-RES-01 (Ambulance)"],
+                    "allocated_supplies": [{"item": "Emergency Drinking Water Cans", "qty": 10}],
+                },
+                "created_at": _now() - timedelta(minutes=135),
+            },
+            {
+                "action": "announcement.created",
+                "entity_type": "announcement",
+                "entity_id": 1,
+                "details": {"title": "IMD Red Alert: Heavy Rainfall Forecast in Pune & Ghats", "severity": "critical"},
+                "created_at": _now() - timedelta(hours=6),
+            },
+            {
+                "action": "supply.stock_adjusted",
+                "entity_type": "supply",
+                "entity_id": 1,
+                "details": {"item": "Emergency Drinking Water Cans", "old_quantity": 40, "new_quantity": 50, "delta": 10},
+                "created_at": _now() - timedelta(hours=5),
+            },
+            {
+                "action": "shelter.occupancy_updated",
+                "entity_type": "place",
+                "entity_id": 1,
+                "details": {"shelter": "Kothrud Community Disaster Relief Shelter", "old_occupancy": 120, "new_occupancy": 150},
+                "created_at": _now() - timedelta(hours=4),
+            },
+            {
+                "action": "incident.status_changed",
+                "entity_type": "incident",
+                "entity_id": 2,
+                "details": {"old_status": "in_progress", "new_status": "resolved", "note": "Citizens evacuated to safe high ground."},
+                "created_at": _now() - timedelta(hours=2),
+            },
+            {
+                "action": "announcement.created",
+                "entity_type": "announcement",
+                "entity_id": 2,
+                "details": {"title": "Khadakwasla Dam: Controlled Water Discharge in Progress", "severity": "warning"},
+                "created_at": _now() - timedelta(hours=3),
+            },
+        ]
+
+        for ev in audit_events:
+            audit_entry = AuditLog(
+                actor_id=admin_user.id,
+                actor_role="admin",
+                action=ev["action"],
+                entity_type=ev["entity_type"],
+                entity_id=ev["entity_id"],
+                details=ev["details"],
+                ip_address="127.0.0.1",
+                created_at=ev["created_at"],
+            )
+            db.add(audit_entry)
 
         await db.commit()
         logger.info("[SUCCESS] Pune disaster seed data created successfully!")

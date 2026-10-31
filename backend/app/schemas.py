@@ -795,3 +795,61 @@ class IncidentReleaseResourcesResponse(BaseModel):
     freed_teams: int
     freed_vehicles: int
     message: str
+
+
+# ── Activity & Announcement Schemas ───────────────────────────
+
+class AnnouncementCreate(BaseModel):
+    title: str = Field(..., min_length=3, max_length=200)
+    message: str = Field(..., min_length=5)
+    severity: str = Field("info", pattern="^(info|warning|critical)$")
+    source: Optional[str] = "Emergency Operations Center"
+    expires_at: Optional[datetime] = None
+
+
+class AnnouncementUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=3, max_length=200)
+    message: Optional[str] = Field(None, min_length=5)
+    severity: Optional[str] = Field(None, pattern="^(info|warning|critical)$")
+    source: Optional[str] = None
+    expires_at: Optional[datetime] = None
+    is_active: Optional[bool] = None
+
+
+class AnnouncementAdminOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    title: str
+    message: str
+    severity: str
+    source: str
+    created_by: Optional[int] = None
+    creator_name: Optional[str] = None
+    expires_at: Optional[datetime] = None
+    is_active: bool
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+
+
+class AdminSystemNotificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    user_id: int
+    recipient_name: Optional[str] = None
+    recipient_email: Optional[str] = None
+    recipient_role: Optional[str] = None
+    incident_id: Optional[int] = None
+    incident_code: Optional[str] = None
+    type: str
+    title: str
+    message: str
+    is_read: bool
+    created_at: datetime
+
+
+class AdminSystemNotificationListResponse(BaseModel):
+    items: List[AdminSystemNotificationOut]
+    total: int
+    page: int
+    limit: int
+
