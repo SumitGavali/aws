@@ -324,13 +324,13 @@ async def seed_data():
         # ── 3b. Emergency Vehicles ────────────────────────────────────
         logger.info("[SEED] Seeding Pune emergency response vehicles...")
         vehicles_data = [
-            {"name": "Kothrud Heavy Fire Tender 1", "type": "fire_truck", "plate": "MH-12-FT-1011", "status": VehicleStatusEnum.available, "assigned_team_id": 1},
+            {"name": "Kothrud Heavy Fire Tender 1", "type": "fire_truck", "plate": "MH-12-FT-1011", "status": VehicleStatusEnum.available, "assigned_team_id": None},
             {"name": "NDRF Inflatable Flood Rescue Boat Alpha", "type": "boat", "plate": "MH-12-ND-5001", "status": VehicleStatusEnum.in_use, "assigned_team_id": 2},
-            {"name": "PMDA Rapid Intervention SUV 4x4", "type": "suv_4x4", "plate": "MH-12-PM-3001", "status": VehicleStatusEnum.available, "assigned_team_id": 3},
-            {"name": "PCMC High-Water Rescue Truck", "type": "supply_truck", "plate": "MH-14-PC-8822", "status": VehicleStatusEnum.available, "assigned_team_id": 4},
+            {"name": "PMDA Rapid Intervention SUV 4x4", "type": "suv_4x4", "plate": "MH-12-PM-3001", "status": VehicleStatusEnum.available, "assigned_team_id": None},
+            {"name": "PCMC High-Water Rescue Truck", "type": "supply_truck", "plate": "MH-14-PC-8822", "status": VehicleStatusEnum.available, "assigned_team_id": None},
             {"name": "Sassoon Mobile Trauma ICU Ambulance", "type": "ambulance", "plate": "MH-12-IC-9901", "status": VehicleStatusEnum.in_use, "assigned_team_id": 5},
-            {"name": "Sinhagad Road Inflatable Life Boat Beta", "type": "boat", "plate": "MH-12-SR-2201", "status": VehicleStatusEnum.available, "assigned_team_id": 6},
-            {"name": "Civil Defense Logistics & Supply Carrier", "type": "supply_truck", "plate": "MH-12-CD-4411", "status": VehicleStatusEnum.available, "assigned_team_id": 7},
+            {"name": "Sinhagad Road Inflatable Life Boat Beta", "type": "boat", "plate": "MH-12-SR-2201", "status": VehicleStatusEnum.available, "assigned_team_id": None},
+            {"name": "Civil Defense Logistics & Supply Carrier", "type": "supply_truck", "plate": "MH-12-CD-4411", "status": VehicleStatusEnum.available, "assigned_team_id": None},
             {"name": "Maharashtra 108 Advanced Cardiac Ambulance", "type": "ambulance", "plate": "MH-12-EM-1081", "status": VehicleStatusEnum.in_use, "assigned_team_id": 8},
             {"name": "PMC Backup Emergency Tender", "type": "fire_truck", "plate": "MH-12-BK-7700", "status": VehicleStatusEnum.maintenance, "assigned_team_id": None},
         ]

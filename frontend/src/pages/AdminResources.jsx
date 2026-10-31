@@ -16,7 +16,10 @@ import {
   Send,
   Search,
   MapPin,
+  Phone,
+  RotateCw,
 } from 'lucide-react';
+import './AdminResources.css';
 import { api } from '../api';
 import { useToast } from '../context/ToastContext';
 import {
@@ -779,584 +782,660 @@ export default function AdminResources() {
 
   return (
     <ErrorBoundary>
-      <div className="space-y-6 pb-12">
+      <div className="resources-page-container">
         {/* ── Page Header ────────────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-              <Truck className="h-7 w-7 text-cyan-400" />
-              Rescue Teams & Resources
-            </h1>
-            <p className="text-sm text-slate-400 mt-1">
+        <div className="resources-header-wrap">
+          <div className="resources-title-group">
+            <div className="resources-title-row">
+              <div className="resources-title-icon-tile">
+                <Truck size={20} strokeWidth={2} />
+              </div>
+              <h1 className="resources-title-h1">Rescue Teams & Resources</h1>
+            </div>
+            <p className="resources-subtitle">
               Command personnel, dispatch vehicles, manage relief inventory, and track shelter intake.
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="resources-header-actions">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setReleaseModalOpen(true)}
-              className="border-slate-700 hover:border-slate-600 text-slate-300"
+              style={{ height: '40px' }}
             >
-              <RotateCcw className="h-4 w-4 mr-1.5 text-slate-400" />
+              <RotateCcw size={16} style={{ marginRight: '8px', flexShrink: 0 }} />
               Release Resources
             </Button>
             <Button
               variant="primary"
               size="sm"
               onClick={() => openDispatchModal()}
-              className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold shadow-lg shadow-cyan-500/20"
+              style={{ height: '40px' }}
             >
-              <Send className="h-4 w-4 mr-1.5" />
+              <Send size={16} style={{ marginRight: '8px', flexShrink: 0 }} />
               Dispatch to Incident
             </Button>
           </div>
         </div>
 
-        {/* ── Top Summary Strip ───────────────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard
-            label="Available Teams"
-            value={summaryLoading ? '...' : `${summary?.available_teams ?? 0} / ${summary?.total_teams ?? 0}`}
-            subtext="Ready for emergency deployment"
-            icon={Users}
-            variant="cyan"
-            loading={summaryLoading}
-          />
-          <StatCard
-            label="Vehicles in Use"
-            value={summaryLoading ? '...' : `${summary?.vehicles_in_use ?? 0} / ${summary?.total_vehicles ?? 0}`}
-            subtext="Deployed on active operations"
-            icon={Truck}
-            variant="default"
-            loading={summaryLoading}
-          />
-          <StatCard
-            label="Low-Stock Supplies"
-            value={summaryLoading ? '...' : `${summary?.low_stock_items ?? 0}`}
-            subtext={summary?.low_stock_items > 0 ? 'Urgent restock needed' : 'All stock levels healthy'}
-            icon={AlertTriangle}
-            variant={summary?.low_stock_items > 0 ? 'rose' : 'emerald'}
-            loading={summaryLoading}
-          />
-          <StatCard
-            label="Free Shelter Beds"
-            value={summaryLoading ? '...' : (summary?.free_shelter_beds ?? 0).toLocaleString()}
-            subtext={`Across ${summary?.total_shelters ?? 0} emergency shelters`}
-            icon={Home}
-            variant="cyan"
-            loading={summaryLoading}
-          />
+        {/* ── Top Summary Strip (4 Compact Tinted Stat Cards) ─────────── */}
+        <div className="resources-summary-grid">
+          <div className="resources-stat-card stat-tint-cyan">
+            <div className="resources-stat-content">
+              <div className="resources-stat-label">Available Teams</div>
+              <div className="resources-stat-value">
+                {summaryLoading ? '...' : `${summary?.available_teams ?? 0} / ${summary?.total_teams ?? 0}`}
+              </div>
+              <div className="resources-stat-meta">Ready for emergency deployment</div>
+            </div>
+            <div className="resources-stat-icon-tile">
+              <Users size={20} />
+            </div>
+          </div>
+
+          <div className="resources-stat-card stat-tint-blue">
+            <div className="resources-stat-content">
+              <div className="resources-stat-label">Vehicles in Use</div>
+              <div className="resources-stat-value">
+                {summaryLoading ? '...' : `${summary?.vehicles_in_use ?? 0} / ${summary?.total_vehicles ?? 0}`}
+              </div>
+              <div className="resources-stat-meta">Deployed on active operations</div>
+            </div>
+            <div className="resources-stat-icon-tile">
+              <Truck size={20} />
+            </div>
+          </div>
+
+          <div className="resources-stat-card stat-tint-rose">
+            <div className="resources-stat-content">
+              <div className="resources-stat-label">Low-Stock Supplies</div>
+              <div className="resources-stat-value">
+                {summaryLoading ? '...' : `${summary?.low_stock_items ?? 0}`}
+              </div>
+              <div className="resources-stat-meta">
+                {summary?.low_stock_items > 0 ? 'Urgent restock needed' : 'All stock levels healthy'}
+              </div>
+            </div>
+            <div className="resources-stat-icon-tile">
+              <AlertTriangle size={20} />
+            </div>
+          </div>
+
+          <div className="resources-stat-card stat-tint-emerald">
+            <div className="resources-stat-content">
+              <div className="resources-stat-label">Free Shelter Beds</div>
+              <div className="resources-stat-value">
+                {summaryLoading ? '...' : (summary?.free_shelter_beds ?? 0).toLocaleString()}
+              </div>
+              <div className="resources-stat-meta">
+                Across {summary?.total_shelters ?? 0} emergency shelters
+              </div>
+            </div>
+            <div className="resources-stat-icon-tile">
+              <Home size={20} />
+            </div>
+          </div>
         </div>
 
         {/* ── Tabs Navigation Bar ────────────────────────────────────── */}
-        <Card className="p-2 border-[#243442] bg-[#111C26]">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
-              <button
-                type="button"
-                onClick={() => setActiveTab('teams')}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap ${
-                  activeTab === 'teams'
-                    ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/40 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                }`}
-              >
-                <Users className="h-4 w-4" />
-                <span>Teams</span>
-                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-slate-800 text-slate-300 font-mono">
-                  {teams.length}
-                </span>
-              </button>
+        <div className="resources-tabs-container">
+          <button
+            type="button"
+            onClick={() => { setActiveTab('teams'); setSearchTerm(''); setStatusFilter('all'); }}
+            className={`resources-tab-btn ${activeTab === 'teams' ? 'is-active' : ''}`}
+          >
+            <Users size={18} style={{ flexShrink: 0 }} />
+            <span>Response Teams</span>
+            <span className="resources-tab-count">{teams.length}</span>
+          </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveTab('vehicles')}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap ${
-                  activeTab === 'vehicles'
-                    ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/40 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                }`}
-              >
-                <Truck className="h-4 w-4" />
-                <span>Vehicles</span>
-                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-slate-800 text-slate-300 font-mono">
-                  {vehicles.length}
-                </span>
-              </button>
+          <button
+            type="button"
+            onClick={() => { setActiveTab('vehicles'); setSearchTerm(''); setStatusFilter('all'); }}
+            className={`resources-tab-btn ${activeTab === 'vehicles' ? 'is-active' : ''}`}
+          >
+            <Truck size={18} style={{ flexShrink: 0 }} />
+            <span>Fleet Vehicles</span>
+            <span className="resources-tab-count">{vehicles.length}</span>
+          </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveTab('supplies')}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap ${
-                  activeTab === 'supplies'
-                    ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/40 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                }`}
-              >
-                <Package className="h-4 w-4" />
-                <span>Supplies</span>
-                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-slate-800 text-slate-300 font-mono">
-                  {supplies.length}
-                </span>
-                {summary?.low_stock_items > 0 && (
-                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" title="Low stock items detected" />
-                )}
-              </button>
+          <button
+            type="button"
+            onClick={() => { setActiveTab('supplies'); setSearchTerm(''); setStatusFilter('all'); }}
+            className={`resources-tab-btn ${activeTab === 'supplies' ? 'is-active' : ''}`}
+          >
+            <Package size={18} style={{ flexShrink: 0 }} />
+            <span>Relief Supplies</span>
+            <span className="resources-tab-count">{supplies.length}</span>
+          </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveTab('shelters')}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap ${
-                  activeTab === 'shelters'
-                    ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/40 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                }`}
-              >
-                <Home className="h-4 w-4" />
-                <span>Shelters</span>
-                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-slate-800 text-slate-300 font-mono">
-                  {shelters.length}
-                </span>
-              </button>
-            </div>
+          <button
+            type="button"
+            onClick={() => { setActiveTab('shelters'); setSearchTerm(''); setStatusFilter('all'); }}
+            className={`resources-tab-btn ${activeTab === 'shelters' ? 'is-active' : ''}`}
+          >
+            <Home size={18} style={{ flexShrink: 0 }} />
+            <span>Shelters</span>
+            <span className="resources-tab-count">{shelters.length}</span>
+          </button>
+        </div>
 
-            {/* Contextual Action Button */}
-            <div className="flex items-center gap-2 justify-end">
-              {activeTab === 'teams' && (
-                <Button size="sm" onClick={openCreateTeam} className="bg-cyan-600 hover:bg-cyan-500 text-white font-medium">
-                  <Plus className="h-4 w-4 mr-1" /> Add Team
-                </Button>
-              )}
-              {activeTab === 'vehicles' && (
-                <Button size="sm" onClick={openCreateVehicle} className="bg-cyan-600 hover:bg-cyan-500 text-white font-medium">
-                  <Plus className="h-4 w-4 mr-1" /> Add Vehicle
-                </Button>
-              )}
-              {activeTab === 'supplies' && (
-                <Button size="sm" onClick={openCreateSupply} className="bg-cyan-600 hover:bg-cyan-500 text-white font-medium">
-                  <Plus className="h-4 w-4 mr-1" /> Add Supply Item
-                </Button>
-              )}
-              {activeTab === 'shelters' && (
-                <Button size="sm" onClick={openCreateShelter} className="bg-cyan-600 hover:bg-cyan-500 text-white font-medium">
-                  <Plus className="h-4 w-4 mr-1" /> Add Shelter
-                </Button>
-              )}
-            </div>
-          </div>
-        </Card>
-
-        {/* ── Search & Filter Controls ────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row items-center gap-3">
-          <div className="relative flex-1 w-full">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
+        {/* ── Toolbar: Search, Filter, Refresh, Add Action ────────────── */}
+        <div className="resources-toolbar">
+          <div className="resources-search-wrap">
+            <Input
+              placeholder={`Search ${activeTab}...`}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={`Search ${activeTab}...`}
-              className="w-full pl-9 pr-4 py-2 bg-[#111C26] border border-[#243442] rounded-lg text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors"
+              leftIcon={Search}
+              aria-label={`Search ${activeTab}`}
             />
           </div>
 
-          {activeTab === 'teams' && (
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-[#111C26] border border-[#243442] rounded-lg text-sm text-slate-300 px-3 py-2 focus:outline-none focus:border-cyan-500"
-            >
-              <option value="">All Statuses</option>
-              <option value="available">Available Only</option>
-              <option value="busy">Busy Only</option>
-            </select>
-          )}
-
-          {activeTab === 'vehicles' && (
-            <>
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="bg-[#111C26] border border-[#243442] rounded-lg text-sm text-slate-300 px-3 py-2 focus:outline-none focus:border-cyan-500"
-              >
-                <option value="">All Types</option>
-                <option value="ambulance">Ambulance</option>
-                <option value="fire_truck">Fire Truck</option>
-                <option value="boat">Rescue Boat</option>
-                <option value="supply_truck">Supply Truck</option>
-                <option value="suv_4x4">4x4 SUV</option>
-              </select>
-              <select
+          <div className="resources-filter-wrap">
+            {activeTab === 'teams' && (
+              <Select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="bg-[#111C26] border border-[#243442] rounded-lg text-sm text-slate-300 px-3 py-2 focus:outline-none focus:border-cyan-500"
-              >
-                <option value="">All Statuses</option>
-                <option value="available">Available</option>
-                <option value="in_use">In Use</option>
-                <option value="maintenance">Maintenance</option>
-              </select>
-            </>
-          )}
-
-          {activeTab === 'supplies' && (
-            <>
-              <select
+                aria-label="Filter teams by status"
+                options={[
+                  { value: 'all', label: 'All Statuses' },
+                  { value: 'available', label: 'Available' },
+                  { value: 'busy', label: 'Busy' },
+                ]}
+              />
+            )}
+            {activeTab === 'vehicles' && (
+              <Select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="Filter vehicles by status"
+                options={[
+                  { value: 'all', label: 'All Statuses' },
+                  { value: 'available', label: 'Available' },
+                  { value: 'in_use', label: 'In Use' },
+                  { value: 'maintenance', label: 'Maintenance' },
+                ]}
+              />
+            )}
+            {activeTab === 'supplies' && (
+              <Select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="bg-[#111C26] border border-[#243442] rounded-lg text-sm text-slate-300 px-3 py-2 focus:outline-none focus:border-cyan-500"
-              >
-                <option value="">All Categories</option>
-                <option value="medical">Medical</option>
-                <option value="water">Water</option>
-                <option value="food">Food</option>
-                <option value="other">Logistics / Other</option>
-              </select>
-              <button
-                type="button"
-                onClick={() => setLowStockOnly(!lowStockOnly)}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1.5 ${
-                  lowStockOnly
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                    : 'bg-[#111C26] text-slate-400 border-[#243442] hover:text-slate-200'
-                }`}
-              >
-                <AlertTriangle className="h-3.5 w-3.5" />
-                Low Stock Only
-              </button>
-            </>
-          )}
+                aria-label="Filter supplies by category"
+                options={[
+                  { value: 'all', label: 'All Categories' },
+                  { value: 'food', label: 'Food' },
+                  { value: 'water', label: 'Water' },
+                  { value: 'medical', label: 'Medical' },
+                  { value: 'other', label: 'Logistics' },
+                ]}
+              />
+            )}
+            {activeTab === 'shelters' && (
+              <Select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="Filter shelters by status"
+                options={[
+                  { value: 'all', label: 'All Statuses' },
+                  { value: 'open', label: 'Open' },
+                  { value: 'closed', label: 'Full / Closed' },
+                ]}
+              />
+            )}
+          </div>
 
-          {activeTab === 'shelters' && (
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-[#111C26] border border-[#243442] rounded-lg text-sm text-slate-300 px-3 py-2 focus:outline-none focus:border-cyan-500"
-            >
-              <option value="">All Shelters</option>
-              <option value="available">Open & Available</option>
-              <option value="closed">Closed / Full</option>
-            </select>
-          )}
-
-          <Button
-            variant="ghost"
-            size="sm"
+          <button
+            type="button"
             onClick={reloadAll}
-            title="Reload data"
-            className="text-slate-400 hover:text-slate-200"
+            className="resources-refresh-btn"
+            aria-label="Refresh resources"
+            title="Refresh resources data"
           >
-            <RotateCcw className="h-4 w-4" />
-          </Button>
+            <RotateCw size={16} />
+          </button>
+
+          <div className="resources-add-btn">
+            {activeTab === 'teams' && (
+              <Button variant="primary" size="sm" onClick={openCreateTeam} style={{ height: '40px' }}>
+                <Plus size={16} style={{ marginRight: '8px', flexShrink: 0 }} />
+                Add Team
+              </Button>
+            )}
+            {activeTab === 'vehicles' && (
+              <Button variant="primary" size="sm" onClick={openCreateVehicle} style={{ height: '40px' }}>
+                <Plus size={16} style={{ marginRight: '8px', flexShrink: 0 }} />
+                Add Vehicle
+              </Button>
+            )}
+            {activeTab === 'supplies' && (
+              <Button variant="primary" size="sm" onClick={openCreateSupply} style={{ height: '40px' }}>
+                <Plus size={16} style={{ marginRight: '8px', flexShrink: 0 }} />
+                Add Supply
+              </Button>
+            )}
+            {activeTab === 'shelters' && (
+              <Button variant="primary" size="sm" onClick={openCreateShelter} style={{ height: '40px' }}>
+                <Plus size={16} style={{ marginRight: '8px', flexShrink: 0 }} />
+                Add Shelter
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* ── TAB 1: TEAMS ────────────────────────────────────────────── */}
         {activeTab === 'teams' && (
-          <Card className="border-[#243442] bg-[#111C26] overflow-hidden">
-            <Table>
-              <thead>
-                <tr className="border-b border-[#243442] text-xs font-semibold text-slate-400 uppercase tracking-wider text-left bg-slate-900/40">
-                  <th className="py-3 px-4">Team Name & Unit</th>
-                  <th className="py-3 px-4">Personnel</th>
-                  <th className="py-3 px-4">Contact</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Assigned Incident</th>
-                  <th className="py-3 px-4">Vehicles</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1C2A35] text-sm">
-                {teamsLoading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <SkeletonTableRow key={i} columns={7} />
-                  ))
-                ) : filteredTeams.length === 0 ? (
+          <Card className="resources-table-card">
+            <div className="resources-table-scroll">
+              <table className="resources-table">
+                <colgroup>
+                  <col style={{ width: '30%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '16%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '8%' }} />
+                  <col style={{ width: '8%' }} />
+                </colgroup>
+                <thead>
                   <tr>
-                    <td colSpan={7} className="py-12">
-                      <EmptyState
-                        icon={Users}
-                        title="No teams found"
-                        description={searchTerm || statusFilter ? 'Try clearing your filters' : 'Register your first emergency response unit.'}
-                        actionLabel="Add Team"
-                        onAction={openCreateTeam}
-                      />
-                    </td>
+                    <th>Team Name & Unit</th>
+                    <th>Personnel</th>
+                    <th>Contact</th>
+                    <th>Status</th>
+                    <th>Assigned Incident</th>
+                    <th>Vehicles</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
-                ) : (
-                  filteredTeams.map((team) => (
-                    <tr key={team.id} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-200">{team.name}</div>
-                        <div className="text-xs text-slate-500 font-mono">ID #{team.id}</div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-1.5 text-slate-300">
-                          <Users className="h-3.5 w-3.5 text-cyan-400" />
-                          <span>{team.members_count} responders</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-slate-400 font-mono text-xs">
-                        {team.contact || '—'}
-                      </td>
-                      <td className="py-3 px-4">
-                        {team.status === 'available' ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            Available
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                            Busy / Deployed
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        {team.current_incident_code ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-800/50">
-                            {team.current_incident_code}
-                          </span>
-                        ) : (
-                          <span className="text-slate-500 text-xs">Unassigned</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-slate-400 text-xs">
-                        {team.assigned_vehicle_count > 0 ? (
-                          <span className="text-cyan-400 font-medium">{team.assigned_vehicle_count} active</span>
-                        ) : (
-                          <span className="text-slate-500">None</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          {team.status === 'available' && (
-                            <button
-                              type="button"
-                              onClick={() => openDispatchModal({ team_id: team.id })}
-                              className="px-2 py-1 text-xs rounded bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 border border-cyan-500/30 transition-colors"
-                              title="Dispatch to incident"
-                            >
-                              Dispatch
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleToggleTeamStatus(team)}
-                            className="p-1.5 text-slate-400 hover:text-slate-200 rounded hover:bg-slate-800 transition-colors"
-                            title={team.status === 'available' ? 'Mark busy' : 'Mark available'}
-                            aria-label={team.status === 'available' ? `Mark ${team.name} busy` : `Mark ${team.name} available`}
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditTeam(team)}
-                            className="p-1.5 text-slate-400 hover:text-cyan-400 rounded hover:bg-slate-800 transition-colors"
-                            title="Edit team"
-                            aria-label={`Edit team ${team.name}`}
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => confirmDelete('team', team.id, team.name)}
-                            className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition-colors"
-                            title="Delete team"
-                            aria-label={`Delete team ${team.name}`}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                </thead>
+                <tbody>
+                  {teamsLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <SkeletonTableRow key={i} columns={7} />
+                    ))
+                  ) : filteredTeams.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ padding: '48px 16px', textAlign: 'center' }}>
+                        <EmptyState
+                          icon={Users}
+                          title="No teams found"
+                          description={searchTerm || statusFilter !== 'all' ? 'Try clearing your filters' : 'Register your first emergency response unit.'}
+                          actionLabel="Add Team"
+                          onAction={openCreateTeam}
+                        />
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </Table>
+                  ) : (
+                    filteredTeams.map((team) => (
+                      <tr key={team.id}>
+                        <td>
+                          <div className="team-name-cell">
+                            <span className="team-name-text" title={team.name}>{team.name}</span>
+                            <span className="team-id-text">ID #{team.id}</span>
+                          </div>
+                        </td>
+                        <td className="cell-nowrap">
+                          <div className="icon-label-inline">
+                            <Users size={16} style={{ color: '#22C7FF', flexShrink: 0 }} />
+                            <span>{team.members_count} members</span>
+                          </div>
+                        </td>
+                        <td className="cell-tabular">
+                          {team.contact ? (
+                            <div className="icon-label-inline">
+                              <Phone size={14} style={{ color: '#64748B', flexShrink: 0 }} />
+                              <span>{team.contact}</span>
+                            </div>
+                          ) : '—'}
+                        </td>
+                        <td className="cell-nowrap">
+                          {team.status === 'available' ? (
+                            <span className="status-pill status-available">
+                              <span className="status-pill-dot" />
+                              Available
+                            </span>
+                          ) : (
+                            <span className="status-pill status-busy">
+                              <span className="status-pill-dot" />
+                              Busy
+                            </span>
+                          )}
+                        </td>
+                        <td className="cell-nowrap">
+                          {team.current_incident_code ? (
+                            <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '2px 8px',
+                              borderRadius: '4px',
+                              fontSize: '11px',
+                              fontFamily: 'monospace',
+                              fontWeight: 600,
+                              background: 'rgba(34, 199, 255, 0.1)',
+                              color: '#22C7FF',
+                              border: '1px solid rgba(34, 199, 255, 0.3)'
+                            }}>
+                              {team.current_incident_code}
+                            </span>
+                          ) : (
+                            <span style={{ color: '#64748B', fontSize: '12px' }}>Unassigned</span>
+                          )}
+                        </td>
+                        <td className="cell-tabular">
+                          {(team.assigned_vehicle_count ?? 0) > 0 ? (
+                            <span className="icon-label-inline" style={{ color: '#22C7FF', fontWeight: 600 }}>
+                              <Truck size={14} style={{ flexShrink: 0 }} />
+                              <span>{team.assigned_vehicle_count} active</span>
+                            </span>
+                          ) : (
+                            <span style={{ color: '#64748B' }}>0</span>
+                          )}
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div className="resources-actions-group" style={{ justifyContent: 'flex-end' }}>
+                            {team.status === 'available' && (
+                              <button
+                                type="button"
+                                onClick={() => openDispatchModal({ team_id: team.id })}
+                                className="resources-action-btn btn-dispatch"
+                                title="Dispatch to incident"
+                                aria-label={`Dispatch ${team.name} to incident`}
+                              >
+                                <Send size={15} />
+                              </button>
+                            )}
+                            {team.status === 'busy' && (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleTeamStatus(team)}
+                                className="resources-action-btn btn-release"
+                                title="Release team"
+                                aria-label={`Release ${team.name}`}
+                              >
+                                <RotateCcw size={15} />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openEditTeam(team)}
+                              className="resources-action-btn"
+                              title="Edit team"
+                              aria-label={`Edit ${team.name}`}
+                            >
+                              <Edit2 size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => confirmDelete('team', team.id, team.name)}
+                              className="resources-action-btn btn-delete"
+                              title="Delete team"
+                              aria-label={`Delete ${team.name}`}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </Card>
         )}
 
         {/* ── TAB 2: VEHICLES ─────────────────────────────────────────── */}
         {activeTab === 'vehicles' && (
-          <Card className="border-[#243442] bg-[#111C26] overflow-hidden">
-            <Table>
-              <thead>
-                <tr className="border-b border-[#243442] text-xs font-semibold text-slate-400 uppercase tracking-wider text-left bg-slate-900/40">
-                  <th className="py-3 px-4">Vehicle & License Plate</th>
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Assigned Team</th>
-                  <th className="py-3 px-4">Active Incident</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1C2A35] text-sm">
-                {vehiclesLoading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <SkeletonTableRow key={i} columns={6} />
-                  ))
-                ) : filteredVehicles.length === 0 ? (
+          <Card className="resources-table-card">
+            <div className="resources-table-scroll">
+              <table className="resources-table">
+                <colgroup>
+                  <col style={{ width: '30%' }} />
+                  <col style={{ width: '16%' }} />
+                  <col style={{ width: '18%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '10%' }} />
+                </colgroup>
+                <thead>
                   <tr>
-                    <td colSpan={6} className="py-12">
-                      <EmptyState
-                        icon={Truck}
-                        title="No vehicles found"
-                        description={searchTerm || statusFilter ? 'Try clearing your filters' : 'Register your emergency fleet vehicles.'}
-                        actionLabel="Add Vehicle"
-                        onAction={openCreateVehicle}
-                      />
-                    </td>
+                    <th>Vehicle & Plate</th>
+                    <th>Type</th>
+                    <th>Assigned Team</th>
+                    <th>Status</th>
+                    <th>Active Incident</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
-                ) : (
-                  filteredVehicles.map((veh) => {
-                    const meta = VEHICLE_TYPE_META[veh.type] || { label: veh.type, icon: Truck, color: '#94A3B8' };
-                    const IconComp = meta.icon;
+                </thead>
+                <tbody>
+                  {vehiclesLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <SkeletonTableRow key={i} columns={6} />
+                    ))
+                  ) : filteredVehicles.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} style={{ padding: '48px 16px', textAlign: 'center' }}>
+                        <EmptyState
+                          icon={Truck}
+                          title="No vehicles found"
+                          description={searchTerm || statusFilter !== 'all' ? 'Try clearing your filters' : 'Register your emergency fleet vehicles.'}
+                          actionLabel="Add Vehicle"
+                          onAction={openCreateVehicle}
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredVehicles.map((veh) => {
+                      const meta = VEHICLE_TYPE_META[veh.type] || { label: veh.type, icon: Truck, color: '#94A3B8' };
+                      const IconComp = meta.icon;
 
-                    return (
-                      <tr key={veh.id} className="hover:bg-slate-800/30 transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-200">{veh.name}</div>
-                          <span className="inline-block mt-0.5 px-1.5 py-0.5 bg-slate-800/80 border border-slate-700/60 rounded text-xs font-mono text-cyan-300">
-                            {veh.plate}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
-                            <IconComp className="h-3.5 w-3.5" style={{ color: meta.color }} />
-                            <span>{meta.label}</span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <select
-                            value={veh.status}
-                            onChange={(e) => handleVehicleStatusChange(veh.id, e.target.value)}
-                            className={`text-xs font-medium px-2 py-1 rounded border transition-colors bg-slate-900 ${
-                              veh.status === 'available'
-                                ? 'text-emerald-400 border-emerald-500/30'
-                                : veh.status === 'in_use'
-                                ? 'text-cyan-400 border-cyan-500/30'
-                                : 'text-amber-400 border-amber-500/30'
-                            }`}
-                          >
-                            <option value="available">Available</option>
-                            <option value="in_use">In Use</option>
-                            <option value="maintenance">Maintenance</option>
-                          </select>
-                        </td>
-                        <td className="py-3 px-4 text-xs text-slate-400">
-                          {veh.assigned_team_name || 'Unassigned'}
-                        </td>
-                        <td className="py-3 px-4">
-                          {veh.current_incident_code ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-800/50">
-                              {veh.current_incident_code}
-                            </span>
-                          ) : (
-                            <span className="text-slate-500 text-xs">None</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {veh.status === 'available' && (
+                      return (
+                        <tr key={veh.id}>
+                          <td>
+                            <div className="team-name-cell">
+                              <span className="team-name-text" title={veh.name}>{veh.name}</span>
+                              <span style={{
+                                display: 'inline-block',
+                                padding: '1px 6px',
+                                background: 'rgba(255, 255, 255, 0.05)',
+                                border: '1px solid rgba(255, 255, 255, 0.1)',
+                                borderRadius: '4px',
+                                fontSize: '11px',
+                                fontFamily: 'monospace',
+                                color: '#22C7FF',
+                                width: 'fit-content',
+                              }}>
+                                {veh.plate}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="cell-nowrap">
+                            <div className="icon-label-inline">
+                              <IconComp size={16} style={{ color: meta.color, flexShrink: 0 }} />
+                              <span>{meta.label}</span>
+                            </div>
+                          </td>
+                          <td className="cell-nowrap">
+                            {veh.assigned_team_name ? (
+                              <span style={{ color: '#E2E8F0', fontWeight: 500 }}>{veh.assigned_team_name}</span>
+                            ) : (
+                              <span style={{ color: '#64748B' }}>Unassigned</span>
+                            )}
+                          </td>
+                          <td className="cell-nowrap">
+                            {veh.status === 'available' ? (
+                              <span className="status-pill status-available">
+                                <span className="status-pill-dot" />
+                                Available
+                              </span>
+                            ) : veh.status === 'in_use' ? (
+                              <span className="status-pill status-busy">
+                                <span className="status-pill-dot" />
+                                In Use
+                              </span>
+                            ) : (
+                              <span className="status-pill status-maintenance">
+                                <span className="status-pill-dot" />
+                                Maintenance
+                              </span>
+                            )}
+                          </td>
+                          <td className="cell-nowrap">
+                            {veh.current_incident_code ? (
+                              <span style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                padding: '2px 8px',
+                                borderRadius: '4px',
+                                fontSize: '11px',
+                                fontFamily: 'monospace',
+                                fontWeight: 600,
+                                background: 'rgba(34, 199, 255, 0.1)',
+                                color: '#22C7FF',
+                                border: '1px solid rgba(34, 199, 255, 0.3)'
+                              }}>
+                                {veh.current_incident_code}
+                              </span>
+                            ) : (
+                              <span style={{ color: '#64748B', fontSize: '12px' }}>None</span>
+                            )}
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            <div className="resources-actions-group" style={{ justifyContent: 'flex-end' }}>
+                              {veh.status === 'available' && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDispatchModal({ vehicle_id: veh.id })}
+                                  className="resources-action-btn btn-dispatch"
+                                  title="Dispatch vehicle"
+                                  aria-label={`Dispatch vehicle ${veh.name}`}
+                                >
+                                  <Send size={15} />
+                                </button>
+                              )}
+                              {veh.status === 'in_use' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleVehicleStatusChange(veh.id, 'available')}
+                                  className="resources-action-btn btn-release"
+                                  title="Release vehicle to available"
+                                  aria-label={`Release vehicle ${veh.name}`}
+                                >
+                                  <RotateCcw size={15} />
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                onClick={() => openDispatchModal({ vehicle_id: veh.id })}
-                                className="px-2 py-1 text-xs rounded bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 border border-cyan-500/30 transition-colors"
-                                title="Dispatch vehicle"
+                                onClick={() => openEditVehicle(veh)}
+                                className="resources-action-btn"
+                                title="Edit vehicle"
+                                aria-label={`Edit vehicle ${veh.name}`}
                               >
-                                Dispatch
+                                <Edit2 size={15} />
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => openEditVehicle(veh)}
-                              className="p-1.5 text-slate-400 hover:text-cyan-400 rounded hover:bg-slate-800 transition-colors"
-                              title="Edit vehicle"
-                              aria-label={`Edit vehicle ${veh.name}`}
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => confirmDelete('vehicle', veh.id, veh.name)}
-                              className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition-colors"
-                              title="Delete vehicle"
-                              aria-label={`Delete vehicle ${veh.name}`}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </Table>
+                              <button
+                                type="button"
+                                onClick={() => confirmDelete('vehicle', veh.id, veh.name)}
+                                className="resources-action-btn btn-delete"
+                                title="Delete vehicle"
+                                aria-label={`Delete vehicle ${veh.name}`}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </Card>
         )}
 
         {/* ── TAB 3: SUPPLIES ─────────────────────────────────────────── */}
         {activeTab === 'supplies' && (
-          <Card className="border-[#243442] bg-[#111C26] overflow-hidden">
-            <Table>
-              <thead>
-                <tr className="border-b border-[#243442] text-xs font-semibold text-slate-400 uppercase tracking-wider text-left bg-slate-900/40">
-                  <th className="py-3 px-4">Supply Item</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Location</th>
-                  <th className="py-3 px-4">Current Stock</th>
-                  <th className="py-3 px-4">Threshold & Warning</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1C2A35] text-sm">
-                {suppliesLoading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <SkeletonTableRow key={i} columns={6} />
-                  ))
-                ) : filteredSupplies.length === 0 ? (
+          <Card className="resources-table-card">
+            <div className="resources-table-scroll">
+              <table className="resources-table">
+                <colgroup>
+                  <col style={{ width: '28%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '18%' }} />
+                  <col style={{ width: '22%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '8%' }} />
+                </colgroup>
+                <thead>
                   <tr>
-                    <td colSpan={6} className="py-12">
-                      <EmptyState
-                        icon={Package}
-                        title="No supplies found"
-                        description={searchTerm || categoryFilter ? 'Try clearing your filters' : 'Add relief supplies and inventory items.'}
-                        actionLabel="Add Supply Item"
-                        onAction={openCreateSupply}
-                      />
-                    </td>
+                    <th>Supply Item</th>
+                    <th>Category</th>
+                    <th>Location</th>
+                    <th>Current Stock & Quick Delta</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
-                ) : (
-                  filteredSupplies.map((sup) => {
-                    const catMeta = SUPPLY_CAT_META[sup.category] || SUPPLY_CAT_META.other;
+                </thead>
+                <tbody>
+                  {suppliesLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <SkeletonTableRow key={i} columns={6} />
+                    ))
+                  ) : filteredSupplies.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} style={{ padding: '48px 16px', textAlign: 'center' }}>
+                        <EmptyState
+                          icon={Package}
+                          title="No supplies found"
+                          description={searchTerm || categoryFilter !== 'all' ? 'Try clearing your filters' : 'Add relief supplies and inventory items.'}
+                          actionLabel="Add Supply Item"
+                          onAction={openCreateSupply}
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredSupplies.map((sup) => {
+                      const catMeta = SUPPLY_CAT_META[sup.category] || SUPPLY_CAT_META.other;
 
-                    return (
-                      <tr key={sup.id} className="hover:bg-slate-800/30 transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-200">{sup.item}</div>
-                          <div className="text-xs text-slate-500 font-mono">ID #{sup.id}</div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium border ${catMeta.color}`}>
-                            {catMeta.label}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-slate-400 text-xs">
-                          <div className="flex items-center gap-1">
-                            <MapPin className="h-3 w-3 text-slate-500 shrink-0" />
-                            <span>{sup.location}</span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-slate-200 text-sm">
-                              {sup.quantity.toLocaleString()} {sup.unit}
+                      return (
+                        <tr key={sup.id}>
+                          <td>
+                            <div className="team-name-cell">
+                              <span className="team-name-text" title={sup.item}>{sup.item}</span>
+                              <span className="team-id-text">ID #{sup.id} • Min: {sup.low_stock_threshold}</span>
+                            </div>
+                          </td>
+                          <td className="cell-nowrap">
+                            <span style={{
+                              display: 'inline-block',
+                              padding: '2px 8px',
+                              borderRadius: '4px',
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              background: 'rgba(255, 255, 255, 0.05)',
+                              border: '1px solid rgba(255, 255, 255, 0.1)',
+                              color: '#E2E8F0',
+                            }}>
+                              {catMeta.label}
                             </span>
-                            {/* Quick stock +/- controls */}
-                            <div className="flex items-center gap-0.5 bg-slate-900 border border-slate-700 rounded p-0.5">
+                          </td>
+                          <td className="cell-nowrap">
+                            <div className="icon-label-inline" style={{ color: '#94A3B8', fontSize: '12px' }}>
+                              <MapPin size={14} style={{ color: '#64748B', flexShrink: 0 }} />
+                              <span>{sup.location}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="stock-control-wrap">
+                              <span className="stock-qty-badge">
+                                {sup.quantity.toLocaleString()} {sup.unit}
+                              </span>
                               <button
                                 type="button"
                                 onClick={() => handleStockDelta(sup.id, -5)}
-                                className="px-1.5 py-0.5 text-xs text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded font-mono"
+                                className="stock-delta-btn"
                                 title="Subtract 5"
                                 aria-label={`Subtract 5 ${sup.unit} from ${sup.item}`}
                               >
@@ -1365,7 +1444,7 @@ export default function AdminResources() {
                               <button
                                 type="button"
                                 onClick={() => handleStockDelta(sup.id, -1)}
-                                className="px-1.5 py-0.5 text-xs text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded font-mono"
+                                className="stock-delta-btn"
                                 title="Subtract 1"
                                 aria-label={`Subtract 1 ${sup.unit} from ${sup.item}`}
                               >
@@ -1374,7 +1453,7 @@ export default function AdminResources() {
                               <button
                                 type="button"
                                 onClick={() => handleStockDelta(sup.id, 1)}
-                                className="px-1.5 py-0.5 text-xs text-slate-400 hover:text-emerald-400 hover:bg-slate-800 rounded font-mono"
+                                className="stock-delta-btn"
                                 title="Add 1"
                                 aria-label={`Add 1 ${sup.unit} to ${sup.item}`}
                               >
@@ -1383,204 +1462,214 @@ export default function AdminResources() {
                               <button
                                 type="button"
                                 onClick={() => handleStockDelta(sup.id, 5)}
-                                className="px-1.5 py-0.5 text-xs text-slate-400 hover:text-emerald-400 hover:bg-slate-800 rounded font-mono"
+                                className="stock-delta-btn"
                                 title="Add 5"
                                 aria-label={`Add 5 ${sup.unit} to ${sup.item}`}
                               >
                                 +5
                               </button>
                             </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-slate-400">Min: {sup.low_stock_threshold}</span>
-                            {sup.is_low_stock && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40">
-                                <AlertTriangle className="h-3 w-3" />
+                          </td>
+                          <td className="cell-nowrap">
+                            {sup.is_low_stock ? (
+                              <span className="status-pill status-busy">
+                                <AlertTriangle size={13} style={{ flexShrink: 0 }} />
                                 Low stock
                               </span>
+                            ) : (
+                              <span className="status-pill status-available">
+                                <span className="status-pill-dot" />
+                                Healthy
+                              </span>
                             )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {sup.quantity > 0 && (
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            <div className="resources-actions-group" style={{ justifyContent: 'flex-end' }}>
+                              {sup.quantity > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDispatchModal({ supply_id: sup.id, supply_name: sup.item, supply_max: sup.quantity })}
+                                  className="resources-action-btn btn-dispatch"
+                                  title="Allocate to incident"
+                                  aria-label={`Allocate ${sup.item} to incident`}
+                                >
+                                  <Send size={15} />
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                onClick={() => openDispatchModal({ supply_id: sup.id, supply_name: sup.item, supply_max: sup.quantity })}
-                                className="px-2 py-1 text-xs rounded bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 border border-cyan-500/30 transition-colors"
-                                title="Allocate to incident"
+                                onClick={() => openEditSupply(sup)}
+                                className="resources-action-btn"
+                                title="Edit supply"
+                                aria-label={`Edit ${sup.item}`}
                               >
-                                Allocate
+                                <Edit2 size={15} />
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => openEditSupply(sup)}
-                              className="p-1.5 text-slate-400 hover:text-cyan-400 rounded hover:bg-slate-800 transition-colors"
-                              title="Edit item"
-                              aria-label={`Edit supply ${sup.item}`}
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => confirmDelete('supply', sup.id, sup.item)}
-                              className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition-colors"
-                              title="Delete item"
-                              aria-label={`Delete supply ${sup.item}`}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </Table>
+                              <button
+                                type="button"
+                                onClick={() => confirmDelete('supply', sup.id, sup.item)}
+                                className="resources-action-btn btn-delete"
+                                title="Delete supply"
+                                aria-label={`Delete ${sup.item}`}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </Card>
         )}
 
         {/* ── TAB 4: SHELTERS ─────────────────────────────────────────── */}
         {activeTab === 'shelters' && (
-          <Card className="border-[#243442] bg-[#111C26] overflow-hidden">
-            <Table>
-              <thead>
-                <tr className="border-b border-[#243442] text-xs font-semibold text-slate-400 uppercase tracking-wider text-left bg-slate-900/40">
-                  <th className="py-3 px-4">Shelter & Address</th>
-                  <th className="py-3 px-4">Contact</th>
-                  <th className="py-3 px-4 min-w-[200px]">Capacity & Occupancy</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Quick Occupancy</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1C2A35] text-sm">
-                {sheltersLoading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <SkeletonTableRow key={i} columns={6} />
-                  ))
-                ) : filteredShelters.length === 0 ? (
+          <Card className="resources-table-card">
+            <div className="resources-table-scroll">
+              <table className="resources-table">
+                <colgroup>
+                  <col style={{ width: '28%' }} />
+                  <col style={{ width: '18%' }} />
+                  <col style={{ width: '26%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '14%' }} />
+                </colgroup>
+                <thead>
                   <tr>
-                    <td colSpan={6} className="py-12">
-                      <EmptyState
-                        icon={Home}
-                        title="No shelters found"
-                        description={searchTerm || statusFilter ? 'Try clearing your filters' : 'Register your emergency shelters and evacuation points.'}
-                        actionLabel="Add Shelter"
-                        onAction={openCreateShelter}
-                      />
-                    </td>
+                    <th>Shelter & Address</th>
+                    <th>Contact</th>
+                    <th>Capacity & Occupancy</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
-                ) : (
-                  filteredShelters.map((sh) => (
-                    <tr key={sh.id} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-200">{sh.name}</div>
-                        <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
-                          <MapPin className="h-3 w-3 text-slate-500 shrink-0" />
-                          <span>{sh.address}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-slate-400 font-mono text-xs">
-                        {sh.contact || '—'}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-mono font-medium text-slate-200">
-                              {sh.current_occupancy} / {sh.capacity} beds
-                            </span>
-                            <span className="text-cyan-400 font-mono font-semibold">
-                              {sh.free_beds} free ({sh.occupancy_pct}%)
-                            </span>
-                          </div>
-                          {/* Capacity Bar */}
-                          <div className="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700/50">
-                            <div
-                              className="h-full rounded-full transition-all duration-300"
-                              style={{
-                                width: `${Math.min(100, sh.occupancy_pct)}%`,
-                                backgroundColor:
-                                  sh.occupancy_pct > 90
-                                    ? '#EF4444'
-                                    : sh.occupancy_pct > 70
-                                    ? '#F59E0B'
-                                    : '#01AEFD',
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleShelterAvailable(sh)}
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border transition-colors ${
-                            sh.available
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20'
-                              : 'bg-rose-500/10 text-rose-400 border-rose-500/20 hover:bg-rose-500/20'
-                          }`}
-                        >
-                          {sh.available ? 'Open / Accepting' : 'Closed / Full'}
-                        </button>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleShelterDelta(sh.id, -10)}
-                            className="px-2 py-1 text-xs text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700 font-mono"
-                            title="Discharge 10"
-                            aria-label={`Discharge 10 beds from ${sh.name}`}
-                          >
-                            -10
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleShelterDelta(sh.id, 10)}
-                            className="px-2 py-1 text-xs text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700 font-mono"
-                            title="Intake 10"
-                            aria-label={`Intake 10 beds into ${sh.name}`}
-                          >
-                            +10
-                          </button>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditShelter(sh)}
-                            className="p-1.5 text-slate-400 hover:text-cyan-400 rounded hover:bg-slate-800 transition-colors"
-                            title="Edit shelter"
-                            aria-label={`Edit shelter ${sh.name}`}
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => confirmDelete('shelter', sh.id, sh.name)}
-                            className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition-colors"
-                            title="Delete shelter"
-                            aria-label={`Delete shelter ${sh.name}`}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                </thead>
+                <tbody>
+                  {sheltersLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <SkeletonTableRow key={i} columns={5} />
+                    ))
+                  ) : filteredShelters.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ padding: '48px 16px', textAlign: 'center' }}>
+                        <EmptyState
+                          icon={Home}
+                          title="No shelters found"
+                          description={searchTerm || statusFilter !== 'all' ? 'Try clearing your filters' : 'Register your emergency shelters.'}
+                          actionLabel="Add Shelter"
+                          onAction={openCreateShelter}
+                        />
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </Table>
+                  ) : (
+                    filteredShelters.map((sh) => (
+                      <tr key={sh.id}>
+                        <td>
+                          <div className="team-name-cell">
+                            <span className="team-name-text" title={sh.name}>{sh.name}</span>
+                            <div className="icon-label-inline" style={{ color: '#94A3B8', fontSize: '12px' }}>
+                              <MapPin size={13} style={{ color: '#64748B', flexShrink: 0 }} />
+                              <span>{sh.address}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="cell-tabular">
+                          {sh.contact ? (
+                            <div className="icon-label-inline">
+                              <Phone size={14} style={{ color: '#64748B', flexShrink: 0 }} />
+                              <span>{sh.contact}</span>
+                            </div>
+                          ) : '—'}
+                        </td>
+                        <td>
+                          <div className="capacity-progress-cell">
+                            <div className="capacity-progress-header">
+                              <span style={{ color: '#E2E8F0', fontWeight: 600 }}>
+                                {sh.current_occupancy} / {sh.capacity} beds
+                              </span>
+                              <span style={{ color: '#22C7FF', fontWeight: 600 }}>
+                                {sh.free_beds} free ({sh.occupancy_pct}%)
+                              </span>
+                            </div>
+                            <div className="capacity-progress-track">
+                              <div
+                                className={`capacity-progress-fill ${
+                                  sh.occupancy_pct > 90
+                                    ? 'capacity-fill-red'
+                                    : sh.occupancy_pct > 70
+                                    ? 'capacity-fill-amber'
+                                    : 'capacity-fill-green'
+                                }`}
+                                style={{ width: `${Math.min(100, sh.occupancy_pct)}%` }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="cell-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleShelterAvailable(sh)}
+                            className={`status-pill ${sh.available ? 'status-available' : 'status-busy'}`}
+                            style={{ cursor: 'pointer', background: 'none', border: '1px solid currentColor' }}
+                            title={sh.available ? 'Click to mark Closed' : 'Click to mark Open'}
+                          >
+                            <span className="status-pill-dot" />
+                            {sh.available ? 'Open' : 'Full / Closed'}
+                          </button>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div className="resources-actions-group" style={{ justifyContent: 'flex-end' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleShelterDelta(sh.id, -10)}
+                              className="stock-delta-btn"
+                              title="Discharge 10 beds"
+                              aria-label={`Discharge 10 beds from ${sh.name}`}
+                            >
+                              -10
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleShelterDelta(sh.id, 10)}
+                              className="stock-delta-btn"
+                              title="Intake 10 beds"
+                              aria-label={`Intake 10 beds into ${sh.name}`}
+                            >
+                              +10
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditShelter(sh)}
+                              className="resources-action-btn"
+                              title="Edit shelter"
+                              aria-label={`Edit ${sh.name}`}
+                            >
+                              <Edit2 size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => confirmDelete('shelter', sh.id, sh.name)}
+                              className="resources-action-btn btn-delete"
+                              title="Delete shelter"
+                              aria-label={`Delete ${sh.name}`}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </Card>
         )}
 
-        {/* ── MODAL: TEAM ADD / EDIT ──────────────────────────────────── */}
+      {/* ── MODAL: TEAM ADD / EDIT ──────────────────────────────────── */}
         <Modal
           isOpen={teamModalOpen}
           onClose={() => setTeamModalOpen(false)}
@@ -1913,7 +2002,7 @@ export default function AdminResources() {
                   .filter((t) => t.status === 'available' || String(t.id) === dispatchForm.team_id)
                   .map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name} ({t.members_count} responders)
+                      {t.name} ({t.members_count} members)
                     </option>
                   ))}
               </select>
