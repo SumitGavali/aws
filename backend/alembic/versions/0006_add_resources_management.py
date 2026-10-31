@@ -21,7 +21,7 @@ def upgrade() -> None:
     with op.batch_alter_table('response_teams') as batch_op:
         batch_op.add_column(sa.Column('contact', sa.String(length=100), nullable=True))
         batch_op.add_column(sa.Column('members_count', sa.Integer(), server_default='5', nullable=False))
-        batch_op.add_column(sa.Column('current_incident_id', sa.Integer(), sa.ForeignKey('incidents.id', ondelete='SET NULL'), nullable=True))
+        batch_op.add_column(sa.Column('current_incident_id', sa.Integer(), sa.ForeignKey('incidents.id', ondelete='SET NULL', name='fk_response_teams_current_incident_id'), nullable=True))
 
     # ── places: current_occupancy ───────────────────────────────────
     with op.batch_alter_table('places') as batch_op:

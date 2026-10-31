@@ -12,6 +12,10 @@ import {
   ShieldAlert,
   LifeBuoy,
   HeartPulse,
+  Flame,
+  Send,
+  Search,
+  MapPin,
 } from 'lucide-react';
 import { api } from '../api';
 import { useToast } from '../context/ToastContext';
@@ -1138,6 +1142,7 @@ export default function AdminResources() {
                             onClick={() => handleToggleTeamStatus(team)}
                             className="p-1.5 text-slate-400 hover:text-slate-200 rounded hover:bg-slate-800 transition-colors"
                             title={team.status === 'available' ? 'Mark busy' : 'Mark available'}
+                            aria-label={team.status === 'available' ? `Mark ${team.name} busy` : `Mark ${team.name} available`}
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
                           </button>
@@ -1146,6 +1151,7 @@ export default function AdminResources() {
                             onClick={() => openEditTeam(team)}
                             className="p-1.5 text-slate-400 hover:text-cyan-400 rounded hover:bg-slate-800 transition-colors"
                             title="Edit team"
+                            aria-label={`Edit team ${team.name}`}
                           >
                             <Edit2 className="h-3.5 w-3.5" />
                           </button>
@@ -1154,6 +1160,7 @@ export default function AdminResources() {
                             onClick={() => confirmDelete('team', team.id, team.name)}
                             className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition-colors"
                             title="Delete team"
+                            aria-label={`Delete team ${team.name}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1263,6 +1270,7 @@ export default function AdminResources() {
                               onClick={() => openEditVehicle(veh)}
                               className="p-1.5 text-slate-400 hover:text-cyan-400 rounded hover:bg-slate-800 transition-colors"
                               title="Edit vehicle"
+                              aria-label={`Edit vehicle ${veh.name}`}
                             >
                               <Edit2 className="h-3.5 w-3.5" />
                             </button>
@@ -1271,6 +1279,7 @@ export default function AdminResources() {
                               onClick={() => confirmDelete('vehicle', veh.id, veh.name)}
                               className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition-colors"
                               title="Delete vehicle"
+                              aria-label={`Delete vehicle ${veh.name}`}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1349,6 +1358,7 @@ export default function AdminResources() {
                                 onClick={() => handleStockDelta(sup.id, -5)}
                                 className="px-1.5 py-0.5 text-xs text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded font-mono"
                                 title="Subtract 5"
+                                aria-label={`Subtract 5 ${sup.unit} from ${sup.item}`}
                               >
                                 -5
                               </button>
@@ -1357,6 +1367,7 @@ export default function AdminResources() {
                                 onClick={() => handleStockDelta(sup.id, -1)}
                                 className="px-1.5 py-0.5 text-xs text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded font-mono"
                                 title="Subtract 1"
+                                aria-label={`Subtract 1 ${sup.unit} from ${sup.item}`}
                               >
                                 -1
                               </button>
@@ -1365,6 +1376,7 @@ export default function AdminResources() {
                                 onClick={() => handleStockDelta(sup.id, 1)}
                                 className="px-1.5 py-0.5 text-xs text-slate-400 hover:text-emerald-400 hover:bg-slate-800 rounded font-mono"
                                 title="Add 1"
+                                aria-label={`Add 1 ${sup.unit} to ${sup.item}`}
                               >
                                 +1
                               </button>
@@ -1373,6 +1385,7 @@ export default function AdminResources() {
                                 onClick={() => handleStockDelta(sup.id, 5)}
                                 className="px-1.5 py-0.5 text-xs text-slate-400 hover:text-emerald-400 hover:bg-slate-800 rounded font-mono"
                                 title="Add 5"
+                                aria-label={`Add 5 ${sup.unit} to ${sup.item}`}
                               >
                                 +5
                               </button>
@@ -1407,6 +1420,7 @@ export default function AdminResources() {
                               onClick={() => openEditSupply(sup)}
                               className="p-1.5 text-slate-400 hover:text-cyan-400 rounded hover:bg-slate-800 transition-colors"
                               title="Edit item"
+                              aria-label={`Edit supply ${sup.item}`}
                             >
                               <Edit2 className="h-3.5 w-3.5" />
                             </button>
@@ -1415,6 +1429,7 @@ export default function AdminResources() {
                               onClick={() => confirmDelete('supply', sup.id, sup.item)}
                               className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition-colors"
                               title="Delete item"
+                              aria-label={`Delete supply ${sup.item}`}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1520,6 +1535,7 @@ export default function AdminResources() {
                             onClick={() => handleShelterDelta(sh.id, -10)}
                             className="px-2 py-1 text-xs text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700 font-mono"
                             title="Discharge 10"
+                            aria-label={`Discharge 10 beds from ${sh.name}`}
                           >
                             -10
                           </button>
@@ -1528,6 +1544,7 @@ export default function AdminResources() {
                             onClick={() => handleShelterDelta(sh.id, 10)}
                             className="px-2 py-1 text-xs text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700 font-mono"
                             title="Intake 10"
+                            aria-label={`Intake 10 beds into ${sh.name}`}
                           >
                             +10
                           </button>
@@ -1540,6 +1557,7 @@ export default function AdminResources() {
                             onClick={() => openEditShelter(sh)}
                             className="p-1.5 text-slate-400 hover:text-cyan-400 rounded hover:bg-slate-800 transition-colors"
                             title="Edit shelter"
+                            aria-label={`Edit shelter ${sh.name}`}
                           >
                             <Edit2 className="h-3.5 w-3.5" />
                           </button>
@@ -1548,6 +1566,7 @@ export default function AdminResources() {
                             onClick={() => confirmDelete('shelter', sh.id, sh.name)}
                             className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition-colors"
                             title="Delete shelter"
+                            aria-label={`Delete shelter ${sh.name}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

@@ -206,6 +206,92 @@ The platform includes a dedicated, privacy-preserving Citizen Portal designed fo
    - Switch to "Updates" to see real-time alert notifications when your request status transitions.
 ```
 
+---
+
+## 🛡️ Admin Portal Features & Walkthrough
+
+The platform includes a dedicated, secure operations command center built exclusively for administrative users (`admin` role):
+
+1. **Executive Overview (`/admin`)**:
+   - Five tinted StatCards: **Total Incidents**, **Pending Reports**, **Active Emergencies**, **Resolved Cases**, and **Critical Alerts**.
+   - Interactive navigation: Clicking any card opens Incident Management with the matching filter pre-applied.
+   - Dark-themed **14-Day Incident Trend Chart** (Recharts) and incident category distribution.
+   - **Critical Incidents Needing Attention** triage feed and 30-second live polling indicator.
+2. **Incident Management & Dispatch (`/admin/incidents`)**:
+   - Comprehensive incident table with search (ID, address, description), multi-facet filtering (status, priority, category, date range), and sortable columns.
+   - **Right-Side Detail Drawer**: presigned incident photo preview, citizen reporter contact details, complete status timeline, and status/priority selectors.
+   - **Rule-Based Priority Scoring**: deterministic transparent scoring function analyzing casualties, incident category, and high-risk keywords ("child", "trapped", "elderly"), presented as a "Suggested Priority" with breakdown that admins can accept or override.
+   - **Status Transitions & Validation**: Enforces strict lifecycle (`reported` -> `under_review` -> `assigned` -> `in_progress` -> `resolved`) with a mandatory audit note on any status change.
+   - **Response Team Assignment Dialog**: Assigns available rescue teams in a single atomic transaction.
+3. **Live Operations Map (`/admin/map`)**:
+   - Full unredacted operational map: Exact GPS coordinates and priority-coded incident markers (Critical in red, High in orange, Medium in yellow, Low in blue).
+   - Multi-layer toggles: Incidents, Shelters, Hospitals, Response Teams, Supply Depots, and Affected Hazard Zones.
+   - Click-to-center incident list and quick administrative actions ("Mark as responding", "Assign team").
+4. **Rescue Teams & Resources Logistics (`/admin/resources`)**:
+   - Top summary KPI strip: Available Teams, Vehicles in Use, Low Stock Alerts, and Free Shelter Beds.
+   - Four unified tabs:
+     - **Teams**: Contact details, personnel count, dispatched incident reference, and status toggles.
+     - **Vehicles**: Plates, vehicle types (ambulance, boat, fire engine), operational status (`available`, `in_use`, `maintenance`), and assigned team.
+     - **Supplies**: Food, water, and medical inventory, stock thresholds, locations, and quick stock `+/-` adjustments.
+     - **Shelters**: Real-time capacity, active occupancy, available beds, and quick occupancy controls.
+   - **Assign Resources to Incident Dialog**: Atomically dispatches a team, vehicles, and decrements supplies for an active incident in one transaction, and a release action to return them upon resolution.
+5. **Notifications & Immutable Audit Trail (`/admin/activity`)**:
+   - **Tab 1 (Notifications)**: Feed of citizen updates dispatched by the system, plus an **Emergency Announcement Composer** to broadcast public safety warnings across the platform.
+   - **Tab 2 (Audit Trail)**: Tamper-proof, read-only audit log recording actor, action, target entity, timestamp, and before/after value changes. Search, filter by action/admin, and export to CSV.
+
+---
+
+### 🎬 Admin Portal Demo Script
+
+Follow this step-by-step walkthrough to demonstrate the full disaster response lifecycle from the administrative perspective:
+
+```text
+Step 1: Admin Authentication
+   - Navigate to http://localhost:5173/login
+   - Log in using administrative credentials:
+     * Email: admin@disaster.io
+     * Password: admin123
+   - Confirm redirect to the Admin Overview (/admin) with live operational telemetry.
+
+Step 2: Review Overview & Drill Down
+   - Observe the 5 StatCards (Total, Pending, Active, Resolved, Critical).
+   - Click on the "Pending" StatCard.
+   - Verify that you are redirected to /admin/incidents with the Status filter automatically pre-selected to "reported, under_review".
+
+Step 3: Inspect Incident & Rule-Based Priority Scoring
+   - In the Incident Management table, click on any pending incident (e.g., reported flood or rescue emergency).
+   - In the right-side detail drawer:
+     * View the uploaded scene photo and reporter contact details.
+     * Review the "Suggested Priority" rule-based scoring card: observe the base score, keyword matches (e.g., +25 for 'trapped', +30 for 'child'), and recommended priority level.
+     * Click "Accept Suggestion" or manually override the priority.
+
+Step 4: Dispatch Response Team & Resources
+   - In the detail drawer, click "Assign Team" (or click "Assign Resources" from /admin/resources).
+   - Select an available rescue team (e.g., "Pune Rescue Alpha") and optional vehicles/supplies.
+   - Enter dispatch instructions and confirm.
+   - Observe that the incident transitions to "Assigned", the team status becomes "busy", and an assignment event is appended to the incident timeline.
+
+Step 5: Progress & Resolve Incident
+   - Update the status selector to "In Progress" with note "Rescue operations initiated on site". Click "Save Changes".
+   - Once rescue is complete, update the status selector to "Resolved" with note "All 3 trapped civilians safely evacuated to community shelter".
+   - Confirm that the incident status updates to "Resolved" and assigned resources are released back to available pools.
+
+Step 6: Verify Citizen Notification
+   - Navigate to /admin/activity -> Tab 1 ("Citizen Updates").
+   - Confirm that automated notifications for the incident's status transitions ("reported -> under_review -> assigned -> in_progress -> resolved") were successfully dispatched to the reporting citizen.
+   - (Optional: Log in as citizen@disaster.io in an incognito window and check /citizen/updates to see the notifications).
+
+Step 7: Inspect Immutable Audit Trail
+   - In /admin/activity, click Tab 2 ("Audit Trail").
+   - Verify that every administrative action taken above is permanently recorded:
+     * Actor: admin@disaster.io
+     * Action types: incident_updated, incident_team_assigned, resources_assigned, resources_released
+     * Target: Incident ID, Team ID, Supply ID
+     * Details: Full before-and-after attribute diffs and timestamp.
+   - Test the Search box and Action Type filter (e.g. filter by "incident_updated").
+   - Click "Export CSV" to download the compliance audit ledger.
+```
+
 
 ---
 
@@ -238,7 +324,7 @@ powershell -File scripts/teardown.ps1 -Region ap-south-1
 
 ## 🧪 Automated Testing & Verification
 
-Run the entire automated test suite (36+ tests):
+Run the entire automated test suite (134+ tests):
 ```bash
 # Run pytest unit and integration tests (auth, RBAC, triage, moto SQS/SNS, audit logging)
 python -m pytest backend/tests -v

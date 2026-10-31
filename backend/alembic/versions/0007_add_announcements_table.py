@@ -42,3 +42,4 @@ def downgrade():
     op.drop_index(op.f('ix_announcements_is_active'), table_name='announcements')
     op.drop_index(op.f('ix_announcements_id'), table_name='announcements')
     op.drop_table('announcements')
+

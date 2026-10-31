@@ -1237,6 +1237,7 @@ export default function AdminActivity() {
                                 icon={Eye}
                                 onClick={() => setSelectedAuditDetail(log)}
                                 title="View raw audit event details"
+                                aria-label={`Inspect audit log event ${log.id}`}
                               />
                             </td>
                           </tr>

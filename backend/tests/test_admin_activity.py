@@ -299,3 +299,4 @@ async def test_admin_audit_trail_search_and_read_only(client: AsyncClient):
 
     delete_resp = await client.delete("/admin/audit-log/1", headers=headers)
     assert delete_resp.status_code in (404, 405)
+
