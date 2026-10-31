@@ -5,10 +5,12 @@ export default function Card({
   action,
   className = '',
   padding = 'md',
+  hoverable = false,
   ...props
 }) {
+  const hoverClass = hoverable ? 'ui-card-hover' : '';
   return (
-    <div className={`ui-card ui-card-pad-${padding} ${className}`} {...props}>
+    <div className={`ui-card ui-card-pad-${padding} ${hoverClass} ${className}`.trim()} {...props}>
       {(title || subtitle || action) && (
         <div className="ui-card-header">
           <div className="ui-card-header-text">

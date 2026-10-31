@@ -15,7 +15,7 @@ export default defineConfig({
       '/response-teams': 'http://localhost:8000',
       '/teams': 'http://localhost:8000',
       '/resources': 'http://localhost:8000',
-      '/admin/audit-log': {
+      '/admin': {
         target: 'http://localhost:8000',
         bypass: (req) => {
           if (req.headers.accept && req.headers.accept.includes('text/html')) {
