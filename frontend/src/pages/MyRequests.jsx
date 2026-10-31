@@ -38,6 +38,7 @@ import {
   EmptyState,
   SkeletonTableRow,
   Timeline,
+  IncidentImage,
   formatRelativeTime,
   formatFullTime,
 } from '../components/ui';
@@ -801,33 +802,24 @@ export default function MyRequests() {
                   </div>
                 </div>
 
-                {/* ── Section C: Attached Photo ───────────────────────────────── */}
-                {detail.photo_url && (
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <ImageIcon size={14} /> Attached Incident Scene Photo
-                    </div>
-                    <div style={{ position: 'relative', display: 'inline-block' }}>
-                      <a href={detail.photo_url} target="_blank" rel="noopener noreferrer" title="Click to view full photo">
-                        <img
-                          src={detail.photo_url}
-                          alt="Incident scene"
-                          style={{
-                            maxHeight: 220,
-                            maxWidth: '100%',
-                            borderRadius: 'var(--radius-md)',
-                            border: '1px solid var(--border-default)',
-                            display: 'block',
-                            objectFit: 'cover',
-                          }}
-                        />
-                      </a>
-                      <span style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 4, display: 'block' }}>
-                        Secured storage key: <code>{detail.photo_key}</code> (viewable by owner & dispatch only)
-                      </span>
-                    </div>
+                {/* Section C: Attached Photo */}
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <ImageIcon size={14} /> Attached Incident Scene Photo
                   </div>
-                )}
+                  <IncidentImage
+                    incident={detail}
+                    isOwn={true}
+                    height={180}
+                    roundedCorners="all"
+                    alt={`Attached scene photo for ${detail.public_code || detail.id}`}
+                  />
+                  {detail.photo_key && (
+                    <span style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 6, display: 'block' }}>
+                      Secured storage key: <code>{detail.photo_key}</code> (viewable by owner & dispatch only)
+                    </span>
+                  )}
+                </div>
 
                 {/* ── Section D: Assigned Response Team ────────────────────────── */}
                 <div>

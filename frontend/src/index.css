@@ -5484,3 +5484,84 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ── Incident Image & Placeholders ───────────────────────────────── */
+.incident-image-container {
+  position: relative;
+  width: 100%;
+  height: 180px;
+  background: var(--bg-surface, #161B22);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.incident-image-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.incident-image-placeholder {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  background: var(--bg-surface, #161B22);
+  border: 1px dashed var(--border-default, #252A2E);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  user-select: none;
+}
+
+.incident-image-placeholder-icon {
+  color: var(--text-tertiary, #8997A5);
+  flex-shrink: 0;
+}
+
+.incident-image-placeholder-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary, #8997A5);
+  line-height: 1.4;
+}
+
+/* Place/Team top banner in DetailPanel when no photo */
+.panel-resource-banner {
+  position: relative;
+  width: 100%;
+  height: 140px;
+  background: linear-gradient(180deg, #121921 0%, #0B1016 100%);
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+  border-bottom: 1px solid var(--border-default, #252A2E);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 16px;
+}
+.panel-resource-banner-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.panel-resource-banner-title {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary, #8997A5);
+}

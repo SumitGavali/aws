@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, MapPin, Users, ArrowRight } from 'lucide-react';
+import IncidentImage from '../ui/IncidentImage';
 
 export default function IncidentDetailModal({ incident, onClose }) {
   const navigate = useNavigate();
@@ -83,6 +84,19 @@ export default function IncidentDetailModal({ incident, onClose }) {
             <p style={{ fontSize: 13, color: '#B8C3CE', lineHeight: 1.5, margin: 0 }}>
               {incident.description || 'No detailed description provided.'}
             </p>
+          </div>
+
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', color: '#8997A5', marginBottom: 6 }}>
+              Incident Scene Photo
+            </div>
+            <IncidentImage
+              incident={incident}
+              isOwn={true}
+              height={160}
+              roundedCorners="all"
+              alt={`Scene photo for ${publicCode}`}
+            />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, background: '#0D151D', padding: 12, borderRadius: 8, border: '1px solid #1C2A35' }}>

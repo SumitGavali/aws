@@ -19,6 +19,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { formatRelativeTime } from '../ui/Timeline';
+import IncidentImage from '../ui/IncidentImage';
 import NearbyResources from './NearbyResources';
 
 export default function DetailPanel({
@@ -61,16 +62,12 @@ export default function DetailPanel({
 
   const priorityClass = `priority-badge-${selectedItem.priority || 'medium'}`;
 
-  // Image source resolution
-  const photoSrc = selectedItem.photo_url ||
-    selectedItem.photo_preview ||
-    (isPlace && selectedItem.type === 'hospital'
-      ? 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=800&q=80'
-      : isPlace && selectedItem.type === 'shelter'
-      ? 'https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=800&q=80'
-      : isTeam
-      ? 'https://images.unsplash.com/photo-1587740896339-96a76170508d?auto=format&fit=crop&w=800&q=80'
-      : 'https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&w=800&q=80');
+  const isOwnIncident = Boolean(
+    isAdmin ||
+    selectedItem?.isOwn ||
+    selectedType === 'own' ||
+    (user?.id && selectedItem?.reporter_id && user.id === selectedItem.reporter_id)
+  );
 
   const lat = selectedItem.latitude ?? selectedItem.displayLat ?? selectedItem.approx_latitude;
   const lon = selectedItem.longitude ?? selectedItem.displayLon ?? selectedItem.approx_longitude;
@@ -82,27 +79,62 @@ export default function DetailPanel({
       role="region"
       tabIndex={0}
     >
-      {/* 1. Top Image with close button */}
-      <div className="panel-hero-image-wrap">
-        <img
-          src={photoSrc}
+      {/* 1. Top Media / Banner with close button */}
+      {isIncident ? (
+        <IncidentImage
+          incident={selectedItem}
+          isOwn={isOwnIncident}
+          height={180}
+          roundedCorners="top"
           alt={`Scene view for ${displayCode}`}
-          className="panel-hero-image"
-          onError={(e) => {
-            e.target.onerror = null;
-            e.target.src = 'https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&w=800&q=80';
-          }}
-        />
-        <button
-          type="button"
-          onClick={onClose}
-          className="panel-close-circle-btn"
-          title="Close details panel"
-          aria-label="Close details panel"
         >
-          <X size={15} strokeWidth={2.5} />
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="panel-close-circle-btn"
+            title="Close details panel"
+            aria-label="Close details panel"
+          >
+            <X size={15} strokeWidth={2.5} />
+          </button>
+        </IncidentImage>
+      ) : (
+        <div className="panel-resource-banner">
+          <div className="panel-resource-banner-icon">
+            {isPlace && selectedItem.type === 'hospital' ? (
+              <HeartPulse size={24} style={{ color: '#00BFFF' }} />
+            ) : isPlace && selectedItem.type === 'shelter' ? (
+              <Home size={24} style={{ color: '#22C55E' }} />
+            ) : isPlace ? (
+              <Package size={24} style={{ color: '#A855F7' }} />
+            ) : isTeam ? (
+              <Truck size={24} style={{ color: '#0EA5FF' }} />
+            ) : (
+              <ShieldAlert size={24} style={{ color: '#F04438' }} />
+            )}
+          </div>
+          <span className="panel-resource-banner-title">
+            {isPlace && selectedItem.type === 'hospital'
+              ? 'Emergency Medical Facility'
+              : isPlace && selectedItem.type === 'shelter'
+              ? 'Emergency Shelter Hub'
+              : isPlace && selectedItem.type === 'relief_supply'
+              ? 'Relief Supply Warehouse'
+              : isTeam
+              ? 'Dispatched Response Team'
+              : 'Emergency Zone'}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="panel-close-circle-btn"
+            title="Close details panel"
+            aria-label="Close details panel"
+          >
+            <X size={15} strokeWidth={2.5} />
+          </button>
+        </div>
+      )}
 
       <div className="panel-scroll-content">
         {/* 2. Header Row */}

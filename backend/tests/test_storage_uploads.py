@@ -271,3 +271,31 @@ async def test_full_incident_photo_upload_and_access_control(client: AsyncClient
         headers=auth_header(other_token),
     )
     assert other_file_resp.status_code == 403
+
+    # Step 8: GET /incidents/{id} returns photo_url ONLY to owner and admin, 403 to other
+    owner_detail_resp = await client.get(
+        f"/incidents/{incident_id}",
+        headers=auth_header(owner_token),
+    )
+    assert owner_detail_resp.status_code == 200
+    assert owner_detail_resp.json()["photo_url"] is not None
+
+    admin_detail_resp = await client.get(
+        f"/incidents/{incident_id}",
+        headers=auth_header(admin_token),
+    )
+    assert admin_detail_resp.status_code == 200
+    assert admin_detail_resp.json()["photo_url"] is not None
+
+    other_detail_resp = await client.get(
+        f"/incidents/{incident_id}",
+        headers=auth_header(other_token),
+    )
+    assert other_detail_resp.status_code == 403
+
+    # Step 9: /map/public never exposes photo_url or photo_key
+    public_map_resp = await client.get("/map/public")
+    assert public_map_resp.status_code == 200
+    for marker in public_map_resp.json().get("incidents", []):
+        assert "photo_url" not in marker
+        assert "photo_key" not in marker
