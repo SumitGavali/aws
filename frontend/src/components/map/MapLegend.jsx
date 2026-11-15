@@ -71,6 +71,13 @@ export default function MapLegend({ isOpen, onToggle, adminMode = false }) {
               <span className="legend-item-text" style={{ color: '#22C7FF' }}>Low Priority</span>
             </div>
 
+            <div className="legend-item-row">
+              <div className="legend-icon-badge" style={{ '--legend-bg': 'rgba(100, 116, 139, 0.2)', '--legend-border-color': '#64748B' }}>
+                <AlertTriangle size={13} strokeWidth={2.2} color="#64748B" />
+              </div>
+              <span className="legend-item-text" style={{ color: '#94A3B8' }}>Pending Priority</span>
+            </div>
+
             <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginTop: 6, marginBottom: 2 }}>
               Emergency Infrastructure
             </div>

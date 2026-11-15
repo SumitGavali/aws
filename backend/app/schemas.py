@@ -550,8 +550,8 @@ class AdminIncidentMarker(BaseModel):
     description: str
     address: Optional[str] = None
     location_text: Optional[str] = None
-    latitude: float
-    longitude: float
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     people_affected: Optional[int] = None
     priority: str
     status: str
@@ -575,6 +575,7 @@ class AdminTeamMarker(BaseModel):
 
 class AdminMapResponse(BaseModel):
     incidents: List[AdminIncidentMarker]
+    unlocated_incidents: List[AdminIncidentMarker] = []
     shelters: List[PlaceOut]
     hospitals: List[PlaceOut]
     supplies: List[PlaceOut]

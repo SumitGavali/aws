@@ -86,6 +86,17 @@ class IncidentService:
         """
         db = self.db
 
+        # ── 0. Attempt geocoding if coordinates not provided ─────────────────
+        if (latitude is None or longitude is None) and address and address.strip():
+            try:
+                from app.services.geocoding_service import geocoding_service
+                geo_lat, geo_lon = await geocoding_service.geocode(address)
+                if geo_lat is not None and geo_lon is not None:
+                    latitude = geo_lat
+                    longitude = geo_lon
+            except Exception:
+                pass
+
         # ── 1. Build the incident (public_code & tracking_code auto-generated) ──
         incident = Incident(
             reporter_id=reporter_id,

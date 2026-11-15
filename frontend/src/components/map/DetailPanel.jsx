@@ -204,6 +204,12 @@ export default function DetailPanel({
             <span style={{ color: 'var(--text-secondary)' }}>{Number(lat).toFixed(6)}, {Number(lon).toFixed(6)}</span>
           </div>
         )}
+        {isAdmin && isIncident && (lat == null || lon == null) && (
+          <div style={{ fontSize: 11, color: '#F59E0B', marginTop: -6, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <AlertTriangle size={12} />
+            <span>No coordinates, location unknown</span>
+          </div>
+        )}
 
         {/* 5. Reported Time */}
         {displayTime && (

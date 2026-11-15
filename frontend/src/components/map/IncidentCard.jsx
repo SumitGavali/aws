@@ -35,6 +35,7 @@ const PRIORITY_BADGE_CLASSES = {
   high: 'priority-badge-high',
   medium: 'priority-badge-medium',
   low: 'priority-badge-low',
+  pending: 'priority-badge-pending',
 };
 
 export default function IncidentCard({ incident, isSelected, onClick }) {

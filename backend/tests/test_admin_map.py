@@ -266,3 +266,112 @@ async def test_mark_as_responding_rbac_and_flow(client: AsyncClient):
     res2 = await client.post(f"/incidents/{inc.id}/respond", headers=auth_header(adm_token))
     assert res2.status_code == 200
     assert res2.json()["status"] == "in_progress"
+
+
+@pytest.mark.anyio
+async def test_admin_map_returns_citizen_reported_located_and_unlocated(client: AsyncClient):
+    """
+    Verify /admin/map returns both located and unlocated citizen-reported incidents
+    (including priority='pending' and status='reported'), and citizen gets 403.
+    """
+    async with async_session_test() as session:
+        admin = User(
+            email="admin_map_citizen_test@example.com",
+            name="Admin CitizenTest",
+            password_hash=hash_password("Pass1234!"),
+            role=RoleEnum.admin,
+        )
+        citizen = User(
+            email="citizen_map_reporter_test@example.com",
+            name="Citizen ReporterTest",
+            password_hash=hash_password("Pass1234!"),
+            role=RoleEnum.citizen,
+        )
+        session.add_all([admin, citizen])
+        await session.commit()
+        await session.refresh(admin)
+        await session.refresh(citizen)
+
+        # Incident 1: Citizen reported with exact coordinates
+        inc_located = Incident(
+            reporter_id=citizen.id,
+            category=CategoryEnum.rescue,
+            description="Citizen reported with exact coordinates",
+            address="Alka Talkies Bridge, Pune",
+            latitude=18.5135,
+            longitude=73.8485,
+            priority=PriorityEnum.pending,
+            status=StatusEnum.reported,
+            public_code="INC-CIT-LOCATED",
+        )
+
+        # Incident 2: Citizen reported without coordinates (unlocated)
+        inc_unlocated = Incident(
+            reporter_id=citizen.id,
+            category=CategoryEnum.medical,
+            description="Citizen reported without GPS coordinates",
+            address="Unknown Alley, Pune",
+            latitude=None,
+            longitude=None,
+            priority=PriorityEnum.pending,
+            status=StatusEnum.reported,
+            public_code="INC-CIT-UNLOCATED",
+        )
+
+        # Incident 3: Resolved incident (should be excluded by default)
+        inc_resolved = Incident(
+            reporter_id=citizen.id,
+            category=CategoryEnum.food_water,
+            description="Resolved incident from yesterday",
+            address="Camp, Pune",
+            latitude=18.5100,
+            longitude=73.8700,
+            priority=PriorityEnum.low,
+            status=StatusEnum.resolved,
+            public_code="INC-RESOLVED",
+        )
+
+        session.add_all([inc_located, inc_unlocated, inc_resolved])
+        await session.commit()
+        await session.refresh(inc_located)
+        await session.refresh(inc_unlocated)
+        await session.refresh(inc_resolved)
+
+        adm_token = create_access_token({"sub": str(admin.id), "role": "admin"})
+        cit_token = create_access_token({"sub": str(citizen.id), "role": "citizen"})
+
+    # 1. Citizen cannot access /admin/map -> 403 Forbidden
+    cit_res = await client.get("/admin/map", headers=auth_header(cit_token))
+    assert cit_res.status_code == 403
+
+    # 2. Admin gets /admin/map -> 200 OK
+    adm_res = await client.get("/admin/map", headers=auth_header(adm_token))
+    assert adm_res.status_code == 200
+    data = adm_res.json()
+
+    # Located incident must be present in incidents with exact coordinates
+    located_match = [i for i in data["incidents"] if i["id"] == inc_located.id]
+    assert len(located_match) == 1
+    assert located_match[0]["latitude"] == pytest.approx(18.5135, abs=1e-4)
+    assert located_match[0]["longitude"] == pytest.approx(73.8485, abs=1e-4)
+    assert located_match[0]["priority"] == "pending"
+    assert located_match[0]["status"] == "reported"
+
+    # Unlocated incident must be present in incidents and unlocated_incidents with null coordinates
+    unlocated_match = [i for i in data["incidents"] if i["id"] == inc_unlocated.id]
+    assert len(unlocated_match) == 1
+    assert unlocated_match[0]["latitude"] is None
+    assert unlocated_match[0]["longitude"] is None
+    assert unlocated_match[0]["priority"] == "pending"
+    assert unlocated_match[0]["status"] == "reported"
+
+    assert any(i["id"] == inc_unlocated.id for i in data["unlocated_incidents"])
+
+    # Resolved incident should NOT be in default query
+    assert not any(i["id"] == inc_resolved.id for i in data["incidents"])
+
+    # Query with status=resolved returns resolved incident
+    res_resolved = await client.get("/admin/map?status=resolved", headers=auth_header(adm_token))
+    assert res_resolved.status_code == 200
+    assert any(i["id"] == inc_resolved.id for i in res_resolved.json()["incidents"])
+

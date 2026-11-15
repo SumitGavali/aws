@@ -1148,13 +1148,12 @@ export default function AdminActivity() {
                       <th>Action</th>
                       <th>Target Entity</th>
                       <th>Changes / Old → New</th>
-                      <th>IP Address</th>
                       <th>Inspect</th>
                     </tr>
                   </thead>
                   <tbody>
                     {Array.from({ length: 8 }).map((_, i) => (
-                      <SkeletonTableRow key={i} columns={7} />
+                      <SkeletonTableRow key={i} columns={6} />
                     ))}
                   </tbody>
                 </Table>
@@ -1184,7 +1183,6 @@ export default function AdminActivity() {
                         <th style={{ width: 180 }}>Action</th>
                         <th style={{ width: 140 }}>Target</th>
                         <th>Old &amp; New Values</th>
-                        <th style={{ width: 120 }}>IP Address</th>
                         <th style={{ width: 80, textAlign: 'center' }}>Inspect</th>
                       </tr>
                     </thead>
@@ -1225,10 +1223,6 @@ export default function AdminActivity() {
                             </td>
 
                             <td>{extractDiffSummary(log.details)}</td>
-
-                            <td style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                              <code>{log.ip_address || '127.0.0.1'}</code>
-                            </td>
 
                             <td style={{ textAlign: 'center' }}>
                               <Button

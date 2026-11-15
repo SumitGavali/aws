@@ -23,7 +23,6 @@ import './AdminResources.css';
 import { api } from '../api';
 import { useToast } from '../context/ToastContext';
 import {
-  Table,
   Button,
   Card,
   Modal,
@@ -32,7 +31,6 @@ import {
   Select,
   EmptyState,
   SkeletonTableRow,
-  StatCard,
   ErrorBoundary,
 } from '../components/ui';
 
@@ -780,6 +778,30 @@ export default function AdminResources() {
     });
   }, [shelters, searchTerm, statusFilter]);
 
+  const handleTabKeyDown = (e, currentKey) => {
+    const tabKeys = ['teams', 'vehicles', 'supplies', 'shelters'];
+    const currentIndex = tabKeys.indexOf(currentKey);
+    let targetIndex = -1;
+    if (e.key === 'ArrowRight') {
+      targetIndex = (currentIndex + 1) % tabKeys.length;
+    } else if (e.key === 'ArrowLeft') {
+      targetIndex = (currentIndex - 1 + tabKeys.length) % tabKeys.length;
+    } else if (e.key === 'Home') {
+      targetIndex = 0;
+    } else if (e.key === 'End') {
+      targetIndex = tabKeys.length - 1;
+    }
+    if (targetIndex !== -1) {
+      e.preventDefault();
+      const nextTab = tabKeys[targetIndex];
+      setActiveTab(nextTab);
+      setSearchTerm('');
+      setStatusFilter('all');
+      const targetBtn = document.getElementById(`tab-${nextTab}`);
+      if (targetBtn) targetBtn.focus();
+    }
+  };
+
   return (
     <ErrorBoundary>
       <div className="resources-page-container">
@@ -878,44 +900,68 @@ export default function AdminResources() {
         </div>
 
         {/* ── Tabs Navigation Bar ────────────────────────────────────── */}
-        <div className="resources-tabs-container">
+        <div className="resources-tabs-container" role="tablist" aria-label="Rescue Teams & Resources Tabs">
           <button
             type="button"
+            role="tab"
+            id="tab-teams"
+            aria-selected={activeTab === 'teams'}
+            aria-controls="panel-teams"
+            tabIndex={activeTab === 'teams' ? 0 : -1}
+            onKeyDown={(e) => handleTabKeyDown(e, 'teams')}
             onClick={() => { setActiveTab('teams'); setSearchTerm(''); setStatusFilter('all'); }}
             className={`resources-tab-btn ${activeTab === 'teams' ? 'is-active' : ''}`}
           >
             <Users size={18} style={{ flexShrink: 0 }} />
-            <span>Response Teams</span>
+            <span className="resources-tab-label">Response Teams</span>
             <span className="resources-tab-count">{teams.length}</span>
           </button>
 
           <button
             type="button"
+            role="tab"
+            id="tab-vehicles"
+            aria-selected={activeTab === 'vehicles'}
+            aria-controls="panel-vehicles"
+            tabIndex={activeTab === 'vehicles' ? 0 : -1}
+            onKeyDown={(e) => handleTabKeyDown(e, 'vehicles')}
             onClick={() => { setActiveTab('vehicles'); setSearchTerm(''); setStatusFilter('all'); }}
             className={`resources-tab-btn ${activeTab === 'vehicles' ? 'is-active' : ''}`}
           >
             <Truck size={18} style={{ flexShrink: 0 }} />
-            <span>Fleet Vehicles</span>
+            <span className="resources-tab-label">Fleet Vehicles</span>
             <span className="resources-tab-count">{vehicles.length}</span>
           </button>
 
           <button
             type="button"
+            role="tab"
+            id="tab-supplies"
+            aria-selected={activeTab === 'supplies'}
+            aria-controls="panel-supplies"
+            tabIndex={activeTab === 'supplies' ? 0 : -1}
+            onKeyDown={(e) => handleTabKeyDown(e, 'supplies')}
             onClick={() => { setActiveTab('supplies'); setSearchTerm(''); setStatusFilter('all'); }}
             className={`resources-tab-btn ${activeTab === 'supplies' ? 'is-active' : ''}`}
           >
             <Package size={18} style={{ flexShrink: 0 }} />
-            <span>Relief Supplies</span>
+            <span className="resources-tab-label">Relief Supplies</span>
             <span className="resources-tab-count">{supplies.length}</span>
           </button>
 
           <button
             type="button"
+            role="tab"
+            id="tab-shelters"
+            aria-selected={activeTab === 'shelters'}
+            aria-controls="panel-shelters"
+            tabIndex={activeTab === 'shelters' ? 0 : -1}
+            onKeyDown={(e) => handleTabKeyDown(e, 'shelters')}
             onClick={() => { setActiveTab('shelters'); setSearchTerm(''); setStatusFilter('all'); }}
             className={`resources-tab-btn ${activeTab === 'shelters' ? 'is-active' : ''}`}
           >
             <Home size={18} style={{ flexShrink: 0 }} />
-            <span>Shelters</span>
+            <span className="resources-tab-label">Shelters</span>
             <span className="resources-tab-count">{shelters.length}</span>
           </button>
         </div>
@@ -1026,17 +1072,17 @@ export default function AdminResources() {
 
         {/* ── TAB 1: TEAMS ────────────────────────────────────────────── */}
         {activeTab === 'teams' && (
-          <Card className="resources-table-card">
+          <Card id="panel-teams" role="tabpanel" aria-labelledby="tab-teams" padding="none" className="resources-table-card">
             <div className="resources-table-scroll">
               <table className="resources-table">
                 <colgroup>
-                  <col style={{ width: '30%' }} />
+                  <col style={{ width: '28%' }} />
                   <col style={{ width: '12%' }} />
                   <col style={{ width: '16%' }} />
-                  <col style={{ width: '12%' }} />
-                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '11%' }} />
+                  <col style={{ width: '13%' }} />
                   <col style={{ width: '8%' }} />
-                  <col style={{ width: '8%' }} />
+                  <col style={{ width: '12%', minWidth: '135px' }} />
                 </colgroup>
                 <thead>
                   <tr>
@@ -1046,7 +1092,7 @@ export default function AdminResources() {
                     <th>Status</th>
                     <th>Assigned Incident</th>
                     <th>Vehicles</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
+                    <th className="actions-col-3" style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1083,7 +1129,7 @@ export default function AdminResources() {
                         </td>
                         <td className="cell-tabular">
                           {team.contact ? (
-                            <div className="icon-label-inline">
+                            <div className="icon-label-inline" title={team.contact}>
                               <Phone size={14} style={{ color: '#64748B', flexShrink: 0 }} />
                               <span>{team.contact}</span>
                             </div>
@@ -1104,18 +1150,7 @@ export default function AdminResources() {
                         </td>
                         <td className="cell-nowrap">
                           {team.current_incident_code ? (
-                            <span style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              padding: '2px 8px',
-                              borderRadius: '4px',
-                              fontSize: '11px',
-                              fontFamily: 'monospace',
-                              fontWeight: 600,
-                              background: 'rgba(34, 199, 255, 0.1)',
-                              color: '#22C7FF',
-                              border: '1px solid rgba(34, 199, 255, 0.3)'
-                            }}>
+                            <span className="cell-code-chip" title={team.current_incident_code}>
                               {team.current_incident_code}
                             </span>
                           ) : (
@@ -1132,7 +1167,7 @@ export default function AdminResources() {
                             <span style={{ color: '#64748B' }}>0</span>
                           )}
                         </td>
-                        <td style={{ textAlign: 'right' }}>
+                        <td className="actions-col-3" style={{ textAlign: 'right' }}>
                           <div className="resources-actions-group" style={{ justifyContent: 'flex-end' }}>
                             {team.status === 'available' && (
                               <button
@@ -1187,16 +1222,16 @@ export default function AdminResources() {
 
         {/* ── TAB 2: VEHICLES ─────────────────────────────────────────── */}
         {activeTab === 'vehicles' && (
-          <Card className="resources-table-card">
+          <Card id="panel-vehicles" role="tabpanel" aria-labelledby="tab-vehicles" padding="none" className="resources-table-card">
             <div className="resources-table-scroll">
               <table className="resources-table">
                 <colgroup>
-                  <col style={{ width: '30%' }} />
-                  <col style={{ width: '16%' }} />
-                  <col style={{ width: '18%' }} />
-                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '26%' }} />
+                  <col style={{ width: '13%' }} />
+                  <col style={{ width: '22%' }} />
                   <col style={{ width: '12%' }} />
-                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '15%', minWidth: '135px' }} />
                 </colgroup>
                 <thead>
                   <tr>
@@ -1205,7 +1240,7 @@ export default function AdminResources() {
                     <th>Assigned Team</th>
                     <th>Status</th>
                     <th>Active Incident</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
+                    <th className="actions-col-3" style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1235,30 +1270,22 @@ export default function AdminResources() {
                           <td>
                             <div className="team-name-cell">
                               <span className="team-name-text" title={veh.name}>{veh.name}</span>
-                              <span style={{
-                                display: 'inline-block',
-                                padding: '1px 6px',
-                                background: 'rgba(255, 255, 255, 0.05)',
-                                border: '1px solid rgba(255, 255, 255, 0.1)',
-                                borderRadius: '4px',
-                                fontSize: '11px',
-                                fontFamily: 'monospace',
-                                color: '#22C7FF',
-                                width: 'fit-content',
-                              }}>
+                              <span className="vehicle-plate-badge" title={veh.plate}>
                                 {veh.plate}
                               </span>
                             </div>
                           </td>
                           <td className="cell-nowrap">
-                            <div className="icon-label-inline">
+                            <div className="icon-label-inline" title={meta.label}>
                               <IconComp size={16} style={{ color: meta.color, flexShrink: 0 }} />
                               <span>{meta.label}</span>
                             </div>
                           </td>
-                          <td className="cell-nowrap">
+                          <td>
                             {veh.assigned_team_name ? (
-                              <span style={{ color: '#E2E8F0', fontWeight: 500 }}>{veh.assigned_team_name}</span>
+                              <span className="resources-cell-ellipsis" title={veh.assigned_team_name} style={{ color: '#E2E8F0', fontWeight: 500 }}>
+                                {veh.assigned_team_name}
+                              </span>
                             ) : (
                               <span style={{ color: '#64748B' }}>Unassigned</span>
                             )}
@@ -1283,25 +1310,14 @@ export default function AdminResources() {
                           </td>
                           <td className="cell-nowrap">
                             {veh.current_incident_code ? (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                padding: '2px 8px',
-                                borderRadius: '4px',
-                                fontSize: '11px',
-                                fontFamily: 'monospace',
-                                fontWeight: 600,
-                                background: 'rgba(34, 199, 255, 0.1)',
-                                color: '#22C7FF',
-                                border: '1px solid rgba(34, 199, 255, 0.3)'
-                              }}>
+                              <span className="cell-code-chip" title={veh.current_incident_code}>
                                 {veh.current_incident_code}
                               </span>
                             ) : (
                               <span style={{ color: '#64748B', fontSize: '12px' }}>None</span>
                             )}
                           </td>
-                          <td style={{ textAlign: 'right' }}>
+                          <td className="actions-col-3" style={{ textAlign: 'right' }}>
                             <div className="resources-actions-group" style={{ justifyContent: 'flex-end' }}>
                               {veh.status === 'available' && (
                                 <button
@@ -1357,16 +1373,16 @@ export default function AdminResources() {
 
         {/* ── TAB 3: SUPPLIES ─────────────────────────────────────────── */}
         {activeTab === 'supplies' && (
-          <Card className="resources-table-card">
+          <Card id="panel-supplies" role="tabpanel" aria-labelledby="tab-supplies" padding="none" className="resources-table-card">
             <div className="resources-table-scroll">
               <table className="resources-table">
                 <colgroup>
-                  <col style={{ width: '28%' }} />
-                  <col style={{ width: '14%' }} />
-                  <col style={{ width: '18%' }} />
-                  <col style={{ width: '22%' }} />
+                  <col style={{ width: '24%' }} />
+                  <col style={{ width: '11%' }} />
+                  <col style={{ width: '20%' }} />
+                  <col style={{ width: '25%' }} />
                   <col style={{ width: '10%' }} />
-                  <col style={{ width: '8%' }} />
+                  <col style={{ width: '10%', minWidth: '135px' }} />
                 </colgroup>
                 <thead>
                   <tr>
@@ -1375,7 +1391,7 @@ export default function AdminResources() {
                     <th>Location</th>
                     <th>Current Stock & Quick Delta</th>
                     <th>Status</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
+                    <th className="actions-col-3" style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1421,10 +1437,10 @@ export default function AdminResources() {
                               {catMeta.label}
                             </span>
                           </td>
-                          <td className="cell-nowrap">
-                            <div className="icon-label-inline" style={{ color: '#94A3B8', fontSize: '12px' }}>
+                          <td>
+                            <div className="icon-label-inline" title={sup.location} style={{ color: '#94A3B8', fontSize: '12px' }}>
                               <MapPin size={14} style={{ color: '#64748B', flexShrink: 0 }} />
-                              <span>{sup.location}</span>
+                              <span className="resources-cell-ellipsis">{sup.location}</span>
                             </div>
                           </td>
                           <td>
@@ -1483,7 +1499,7 @@ export default function AdminResources() {
                               </span>
                             )}
                           </td>
-                          <td style={{ textAlign: 'right' }}>
+                          <td className="actions-col-3" style={{ textAlign: 'right' }}>
                             <div className="resources-actions-group" style={{ justifyContent: 'flex-end' }}>
                               {sup.quantity > 0 && (
                                 <button
@@ -1528,15 +1544,15 @@ export default function AdminResources() {
 
         {/* ── TAB 4: SHELTERS ─────────────────────────────────────────── */}
         {activeTab === 'shelters' && (
-          <Card className="resources-table-card">
+          <Card id="panel-shelters" role="tabpanel" aria-labelledby="tab-shelters" padding="none" className="resources-table-card">
             <div className="resources-table-scroll">
               <table className="resources-table">
                 <colgroup>
+                  <col style={{ width: '30%' }} />
+                  <col style={{ width: '14%' }} />
                   <col style={{ width: '28%' }} />
-                  <col style={{ width: '18%' }} />
-                  <col style={{ width: '26%' }} />
-                  <col style={{ width: '14%' }} />
-                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '18%', minWidth: '175px' }} />
                 </colgroup>
                 <thead>
                   <tr>
@@ -1544,7 +1560,7 @@ export default function AdminResources() {
                     <th>Contact</th>
                     <th>Capacity & Occupancy</th>
                     <th>Status</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
+                    <th className="actions-col-4" style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1570,15 +1586,15 @@ export default function AdminResources() {
                         <td>
                           <div className="team-name-cell">
                             <span className="team-name-text" title={sh.name}>{sh.name}</span>
-                            <div className="icon-label-inline" style={{ color: '#94A3B8', fontSize: '12px' }}>
-                              <MapPin size={13} style={{ color: '#64748B', flexShrink: 0 }} />
-                              <span>{sh.address}</span>
+                            <div className="shelter-address-row" title={sh.address}>
+                              <MapPin size={13} style={{ color: '#64748B', flexShrink: 0, marginTop: '2px' }} />
+                              <span className="shelter-address-clamp">{sh.address}</span>
                             </div>
                           </div>
                         </td>
                         <td className="cell-tabular">
                           {sh.contact ? (
-                            <div className="icon-label-inline">
+                            <div className="icon-label-inline" title={sh.contact}>
                               <Phone size={14} style={{ color: '#64748B', flexShrink: 0 }} />
                               <span>{sh.contact}</span>
                             </div>
@@ -1620,7 +1636,7 @@ export default function AdminResources() {
                             {sh.available ? 'Open' : 'Full / Closed'}
                           </button>
                         </td>
-                        <td style={{ textAlign: 'right' }}>
+                        <td className="actions-col-4" style={{ textAlign: 'right' }}>
                           <div className="resources-actions-group" style={{ justifyContent: 'flex-end' }}>
                             <button
                               type="button"

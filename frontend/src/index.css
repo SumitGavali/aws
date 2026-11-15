@@ -2966,6 +2966,12 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
   color: #34D399;
 }
 
+.priority-badge-pill.priority-badge-pending {
+  background: rgba(100, 116, 139, 0.15);
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  color: #64748B;
+}
+
 /* "Mine" tag as a small pill */
 .map-tag-mine {
   background: rgba(2, 173, 253, 0.15);

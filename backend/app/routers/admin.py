@@ -8,7 +8,7 @@ from typing import Optional, List, Dict, Any
 import math
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Request, status as http_status
-from sqlalchemy import func, select, or_, cast, String
+from sqlalchemy import func, select, or_, and_, cast, String
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -792,20 +792,7 @@ async def get_admin_map_data(
             selectinload(Incident.reporter),
             selectinload(Incident.assignments).selectinload(Assignment.team),
         )
-        .where(
-            Incident.latitude.is_not(None),
-            Incident.longitude.is_not(None),
-        )
     )
-
-    if b_min_lat is not None:
-        inc_query = inc_query.where(Incident.latitude >= b_min_lat)
-    if b_max_lat is not None:
-        inc_query = inc_query.where(Incident.latitude <= b_max_lat)
-    if b_min_lon is not None:
-        inc_query = inc_query.where(Incident.longitude >= b_min_lon)
-    if b_max_lon is not None:
-        inc_query = inc_query.where(Incident.longitude <= b_max_lon)
 
     if category and category.strip():
         inc_query = inc_query.where(Incident.category == category.strip().lower())
@@ -824,6 +811,28 @@ async def get_admin_map_data(
             inc_query = inc_query.where(Incident.status.in_(statuses))
         else:
             inc_query = inc_query.where(Incident.status == st)
+    else:
+        # Default: return ALL incidents that are not resolved (include pending priority and reported status)
+        resolved_val = StatusEnum.resolved.value if hasattr(StatusEnum.resolved, "value") else "resolved"
+        inc_query = inc_query.where(Incident.status != resolved_val)
+
+    if any(b is not None for b in [b_min_lat, b_max_lat, b_min_lon, b_max_lon]):
+        bbox_clauses = []
+        if b_min_lat is not None:
+            bbox_clauses.append(Incident.latitude >= b_min_lat)
+        if b_max_lat is not None:
+            bbox_clauses.append(Incident.latitude <= b_max_lat)
+        if b_min_lon is not None:
+            bbox_clauses.append(Incident.longitude >= b_min_lon)
+        if b_max_lon is not None:
+            bbox_clauses.append(Incident.longitude <= b_max_lon)
+        inc_query = inc_query.where(
+            or_(
+                Incident.latitude.is_(None),
+                Incident.longitude.is_(None),
+                and_(*bbox_clauses),
+            )
+        )
 
     inc_query = inc_query.order_by(Incident.created_at.desc())
     res = await db.execute(inc_query)
@@ -854,6 +863,9 @@ async def get_admin_map_data(
         prio_str = inc.priority.value if hasattr(inc.priority, "value") else str(inc.priority)
         status_str = inc.status.value if hasattr(inc.status, "value") else str(inc.status)
 
+        lat = float(inc.latitude) if inc.latitude is not None else None
+        lon = float(inc.longitude) if inc.longitude is not None else None
+
         incident_markers.append(
             AdminIncidentMarker(
                 id=inc.id,
@@ -863,8 +875,8 @@ async def get_admin_map_data(
                 description=inc.description or "",
                 address=inc.address,
                 location_text=inc.location_text,
-                latitude=float(inc.latitude),  # Exact coordinate
-                longitude=float(inc.longitude),  # Exact coordinate
+                latitude=lat,
+                longitude=lon,
                 people_affected=inc.people_affected,
                 priority=prio_str,
                 status=status_str,
@@ -924,8 +936,11 @@ async def get_admin_map_data(
             continue
         filtered_zones.append(AffectedZoneOut(**z))
 
+    unlocated_markers = [m for m in incident_markers if m.latitude is None or m.longitude is None]
+
     return AdminMapResponse(
         incidents=incident_markers,
+        unlocated_incidents=unlocated_markers,
         shelters=shelters,
         hospitals=hospitals,
         supplies=supplies,

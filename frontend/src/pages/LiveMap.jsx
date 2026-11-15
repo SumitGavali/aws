@@ -115,6 +115,8 @@ const PRIORITY_COLORS = {
   high: '#F59E0B',
   medium: '#FACC15',
   low: '#01AEFD',
+  pending: '#64748B',
+  under_review: '#64748B',
 };
 
 const ITEMS_PER_PAGE = 6;
@@ -224,6 +226,7 @@ export default function LiveMap({ adminMode: propAdminMode }) {
 
         setPublicData({
           incidents: Array.isArray(res?.incidents) ? res.incidents : [],
+          unlocated_incidents: Array.isArray(res?.unlocated_incidents) ? res.unlocated_incidents : [],
           places: Array.isArray(res?.places) ? res.places : [],
           affected_zones: Array.isArray(res?.affected_zones) ? res.affected_zones : [],
           teams: Array.isArray(res?.response_teams) ? res.response_teams : [],
@@ -342,6 +345,11 @@ export default function LiveMap({ adminMode: propAdminMode }) {
       return true;
     });
   }, [allIncidents, selectedCategory, selectedPriority, selectedStatus, searchQuery]);
+
+  const unlocatedIncidents = useMemo(() => {
+    if (!isAdminMode) return [];
+    return filteredIncidents.filter((item) => item.displayLat == null || item.displayLon == null);
+  }, [isAdminMode, filteredIncidents]);
 
   const totalPages = Math.max(1, Math.ceil(filteredIncidents.length / ITEMS_PER_PAGE));
   const paginatedIncidents = useMemo(() => {
@@ -536,18 +544,25 @@ export default function LiveMap({ adminMode: propAdminMode }) {
         const isOwn = inc.isOwn;
         const lat = inc.displayLat;
         const lon = inc.displayLon;
-        if (lat == null || lon == null || isNaN(lat) || isNaN(lon)) return;
+        if (lat == null || lon == null || isNaN(lat) || isNaN(lon)) {
+          console.warn(
+            `[MAP] Skipping marker for incident #${inc.id} (${inc.public_code || 'N/A'}): coordinates missing or invalid [lat=${lat}, lon=${lon}]`
+          );
+          return;
+        }
         boundsPoints.push([lat, lon]);
 
         const isSelected = selectedItem?.id === inc.id;
         const isCritical = inc.priority === 'critical';
 
         // Admin: colored by priority; Citizen: colored by category
-        const prioColor = PRIORITY_COLORS[inc.priority?.toLowerCase()] || '#01AEFD';
-        const catColor = CATEGORY_COLORS[inc.category] || '#01AEFD';
+        const prioKey = inc.priority?.toLowerCase();
+        const prioColor = PRIORITY_COLORS[prioKey] || '#64748B';
+        const catKey = inc.category?.toLowerCase();
+        const catColor = CATEGORY_COLORS[catKey] || '#01AEFD';
         const markerColor = isAdminMode ? prioColor : catColor;
 
-        const CatIcon = CATEGORY_ICONS[inc.category] || AlertTriangle;
+        const CatIcon = CATEGORY_ICONS[catKey] || AlertTriangle;
 
         const svgIconStr = renderToString(
           <CatIcon size={18} strokeWidth={2.2} color={markerColor} />
@@ -571,8 +586,9 @@ export default function LiveMap({ adminMode: propAdminMode }) {
 
         const displayTitle = inc.headline || `${(inc.category || 'Incident').replace('_', ' ').toUpperCase()} &bull; ${inc.displayArea}`;
         const displayId = inc.public_code || `#DR-${inc.id}`;
-        const prioTag = isAdminMode && inc.priority
-          ? `<span style="color: ${prioColor}; font-weight: 700; font-size: 10px; margin-left: 6px; text-transform: uppercase;">[${inc.priority}]</span>`
+        const prioLabel = prioKey === 'pending' ? 'Pending' : (inc.priority ? inc.priority.toUpperCase() : 'PENDING');
+        const prioTag = isAdminMode
+          ? `<span style="color: ${prioColor}; font-weight: 700; font-size: 10px; margin-left: 6px; text-transform: uppercase;">[${prioLabel}]</span>`
           : '';
 
         const popupHtml = `
@@ -925,11 +941,25 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                 )}
 
                 {lastUpdated && (
-                  <span style={{ fontSize: 10.5, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <Clock size={11} />
-                    {lastUpdated}
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <Clock size={12} />
+                    Last updated {lastUpdated}
                   </span>
                 )}
+
+                <button
+                  type="button"
+                  onClick={fetchData}
+                  disabled={loading}
+                  className="ui-btn ui-btn-sm ui-btn-secondary"
+                  style={{ height: 26, padding: '0 8px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  title="Manual Refresh"
+                  aria-label="Refresh incident telemetry"
+                  id="btn-manual-refresh"
+                >
+                  <RotateCcw size={12} className={loading ? 'animate-spin' : ''} />
+                  <span>Refresh</span>
+                </button>
 
                 {leftDrawerOpen && (
                   <button
@@ -1066,6 +1096,82 @@ export default function LiveMap({ adminMode: propAdminMode }) {
               </div>
             )}
           </div>
+
+          {/* Unlocated incidents list (Admin only) */}
+          {isAdminMode && unlocatedIncidents.length > 0 && (
+            <div
+              className="unlocated-incidents-panel"
+              style={{
+                margin: '8px 12px 0 12px',
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: 'rgba(245, 158, 11, 0.08)',
+                border: '1px solid rgba(245, 158, 11, 0.25)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#F59E0B', fontSize: 12, fontWeight: 700 }}>
+                  <AlertTriangle size={14} />
+                  <span>Unlocated incidents ({unlocatedIncidents.length})</span>
+                </div>
+                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>Location unknown</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 180, overflowY: 'auto' }}>
+                {unlocatedIncidents.map((unloc) => {
+                  const isSelected = selectedItem?.id === unloc.id;
+                  return (
+                    <div
+                      key={`unloc-${unloc.id}`}
+                      onClick={() => handleSelectIncident(unloc)}
+                      role="button"
+                      tabIndex={0}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 6,
+                        background: isSelected ? 'var(--bg-subtle)' : 'var(--bg-surface)',
+                        border: isSelected ? '1px solid var(--accent-primary)' : '1px solid var(--border-default)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 2,
+                        transition: 'all 0.15s ease',
+                      }}
+                      title="Click to view unlocated incident details"
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-primary)' }}>
+                          {unloc.public_code || `#DR-${unloc.id}`}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 600,
+                            textTransform: 'uppercase',
+                            padding: '1px 6px',
+                            borderRadius: 999,
+                            background: 'rgba(100, 116, 139, 0.15)',
+                            color: '#94A3B8',
+                            border: '1px solid rgba(100, 116, 139, 0.35)',
+                          }}
+                        >
+                          {unloc.priority || 'Pending'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 11.5, fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {unloc.headline || unloc.description}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: '#F59E0B', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <MapPin size={11} style={{ flexShrink: 0 }} />
+                        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {unloc.address ? `${unloc.address} (No coordinates, location unknown)` : 'No coordinates, location unknown'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Click-to-Center Incidents Directory Scrollable List */}
           <div className="map-incident-scroll" role="list" aria-label="Incident cards">
