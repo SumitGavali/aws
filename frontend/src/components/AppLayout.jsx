@@ -41,19 +41,19 @@ export default function AppLayout() {
 
   const getPageTitle = () => {
     const p = location.pathname;
-    if (p.startsWith('/admin/incidents/')) return 'Incident Details';
-    if (p === '/admin/incidents') return 'Incident Management';
-    if (p === '/admin/map') return 'Live Map';
-    if (p === '/admin/resources' || p === '/admin/teams') return 'Rescue Teams & Resources';
-    if (p === '/admin/activity' || p === '/admin/audit-log') return 'Notifications & Audit Trail';
+    if (p.startsWith('/admin/incidents/')) return 'Issue Details';
+    if (p === '/admin/incidents') return 'Issues';
+    if (p === '/admin/map') return 'City Map';
+    if (p === '/admin/resources' || p === '/admin/teams') return 'Repair Crews';
+    if (p === '/admin/activity' || p === '/admin/audit-log') return 'Audit Log';
     if (p === '/admin') return 'Dashboard';
-    if (p === '/citizen/report') return 'Report Emergency';
-    if (p === '/citizen/map' || p === '/map') return 'Live Disaster Map';
-    if (p === '/citizen/requests' || p === '/citizen/my-requests') return 'My Emergency Requests';
-    if (p === '/citizen/resources') return 'Emergency Resources';
+    if (p === '/citizen/report') return 'Report an Issue';
+    if (p === '/citizen/map' || p === '/map') return 'City Map';
+    if (p === '/citizen/requests' || p === '/citizen/my-requests') return 'My Reports';
+    if (p === '/citizen/resources') return 'City Services';
     if (p === '/citizen/updates') return 'Updates';
     if (p === '/citizen') return 'Citizen Overview';
-    return 'Disaster Management';
+    return 'CivicPulse';
   };
 
   // Close mobile sidebar on link navigation
@@ -104,14 +104,14 @@ export default function AppLayout() {
                 className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
               >
                 <ClipboardList size={15} strokeWidth={1.9} className="nav-link-icon" />
-                <span>My requests</span>
+                <span>My Reports</span>
               </NavLink>
               <NavLink
                 to="/citizen/report"
                 className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
               >
                 <AlertTriangle size={15} strokeWidth={1.9} className="nav-link-icon" />
-                <span>Report emergency</span>
+                <span>Report an Issue</span>
               </NavLink>
               <NavLink
                 to="/citizen/map"
@@ -178,7 +178,7 @@ export default function AppLayout() {
                   onClick={() => setMobileOpen(false)}
                 >
                   <ClipboardList size={16} strokeWidth={1.9} />
-                  <span>My requests</span>
+                  <span>My Reports</span>
                 </NavLink>
                 <NavLink
                   to="/citizen/report"
@@ -186,7 +186,7 @@ export default function AppLayout() {
                   onClick={() => setMobileOpen(false)}
                 >
                   <AlertTriangle size={16} strokeWidth={1.9} />
-                  <span>Report emergency</span>
+                  <span>Report an Issue</span>
                 </NavLink>
                 <NavLink
                   to="/citizen/map"
@@ -202,7 +202,7 @@ export default function AppLayout() {
                   onClick={() => setMobileOpen(false)}
                 >
                   <LifeBuoy size={16} strokeWidth={1.9} />
-                  <span>Resources</span>
+                  <span>City Services</span>
                 </NavLink>
                 <NavLink
                   to="/citizen/updates"
@@ -303,7 +303,7 @@ export default function AppLayout() {
                 onClick={closeMobile}
               >
                 <Users size={16} strokeWidth={1.8} className="nav-link-icon" />
-                <span>Rescue Teams & Resources</span>
+                <span>Repair Crews</span>
               </NavLink>
               <NavLink
                 to="/admin/activity"

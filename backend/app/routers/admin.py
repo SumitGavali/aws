@@ -686,6 +686,11 @@ async def assign_admin_incident_team(
     team.is_available = False
     old_status = incident.status.value if hasattr(incident.status, 'value') else str(incident.status)
     incident.status = StatusEnum.assigned
+    if incident.sla_deadline is None:
+        from app.domain import compute_sla_deadline
+        cat_val = incident.category.value if hasattr(incident.category, "value") else str(incident.category)
+        prio_val = incident.priority.value if hasattr(incident.priority, "value") else str(incident.priority)
+        incident.sla_deadline = compute_sla_deadline(cat_val, prio_val, assignment.assigned_at)
     incident.updated_at = datetime.now(timezone.utc)
 
     # 5. Record StatusHistory

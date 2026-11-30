@@ -27,32 +27,32 @@ logger = logging.getLogger(__name__)
 
 STATUS_LABELS = {
     "reported":     "Reported",
-    "under_review": "Under Review",
-    "assigned":     "Team Assigned",
-    "in_progress":  "In Progress",
-    "resolved":     "Resolved",
+    "under_review": "Triaged",
+    "assigned":     "Crew Dispatched",
+    "in_progress":  "Repair In Progress",
+    "resolved":     "Fixed",
     "cancelled":    "Cancelled",
 }
 
 STATUS_MESSAGES = {
     "under_review": (
-        "Your emergency report ({code}) is now under review by our operations team. "
-        "We are assessing the situation and will update you shortly."
+        "Your civic issue report ({code}) has been triaged by municipal dispatch. "
+        "We are assessing the issue and will assign a repair crew shortly."
     ),
     "assigned": (
-        "A response team has been assigned to your emergency report ({code}). "
-        "Help is on the way. {extra}"
+        "A municipal repair crew has been dispatched to your civic issue ({code}). "
+        "{extra}"
     ),
     "in_progress": (
-        "Response operations for your emergency report ({code}) are now in progress. "
-        "The assigned team is actively working at the location."
+        "Repair work for your civic issue ({code}) is now in progress. "
+        "The assigned crew is actively working at the location."
     ),
     "resolved": (
-        "Your emergency report ({code}) has been marked as resolved. "
-        "Thank you for using our platform to keep the community safe."
+        "Your civic issue ({code}) has been marked as fixed. "
+        "Thank you for using CivicPulse to keep Pune's infrastructure safe."
     ),
     "cancelled": (
-        "Your emergency report ({code}) has been cancelled. "
+        "Your civic issue ({code}) has been cancelled. "
         "If this was a mistake, you may submit a new report."
     ),
 }

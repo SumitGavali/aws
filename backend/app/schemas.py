@@ -7,6 +7,14 @@ from typing import Optional, List, Dict, Any
 import re
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, model_validator, field_validator
 
+from app.domain import (
+    CATEGORY_LABELS,
+    PRIORITY_LABELS,
+    STATUS_LABELS,
+    compute_sla_status,
+    normalize_category,
+)
+
 
 # ── Auth ──────────────────────────────────────────────────────
 
@@ -73,7 +81,10 @@ class UserOut(BaseModel):
 # ── Incident ─────────────────────────────────────────────────
 
 class IncidentCreate(BaseModel):
-    category: str = Field(..., pattern=r"^(rescue|medical|food_water|shelter|other)$")
+    category: str = Field(
+        ...,
+        pattern=r"^(pothole|streetlight|water_leak|garbage|drain_blockage|road_damage|rescue|medical|food_water|shelter|other)$",
+    )
     description: str = Field(..., min_length=10, max_length=2000)
     address: Optional[str] = Field(default=None, max_length=300)
     location_text: Optional[str] = Field(default=None, max_length=300)
@@ -90,6 +101,7 @@ class IncidentCreate(BaseModel):
 
     @model_validator(mode="after")
     def sync_address(self):
+        self.category = normalize_category(self.category)
         if not self.address and self.location_text:
             self.address = self.location_text
         elif not self.location_text and self.address:
@@ -154,13 +166,27 @@ class IncidentOut(BaseModel):
     triage_score: Optional[int] = None
     triage_reason: Optional[str] = None
     auto_triaged_at: Optional[datetime] = None
+    sla_deadline: Optional[datetime] = None
+    sla_status: Optional[str] = None
+    category_label: Optional[str] = None
+    status_label: Optional[str] = None
+    priority_label: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
     @model_validator(mode="after")
     def sync_location(self):
+        self.category = normalize_category(self.category)
         if not self.location_text and self.address:
             self.location_text = self.address
+        if not self.category_label:
+            self.category_label = CATEGORY_LABELS.get(self.category, self.category.replace("_", " ").title())
+        if not self.status_label:
+            self.status_label = STATUS_LABELS.get(self.status, self.status.replace("_", " ").title())
+        if not self.priority_label:
+            self.priority_label = PRIORITY_LABELS.get(self.priority, self.priority.title())
+        if self.sla_status is None:
+            self.sla_status = compute_sla_status(self.sla_deadline, self.status)
         return self
 
 
@@ -290,6 +316,8 @@ class ResponseTeamOut(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     status: str
+    skills: Optional[List[str]] = None
+    ward: Optional[str] = None
     created_at: Optional[datetime] = None
 
 
@@ -640,6 +668,8 @@ class AdminResponseTeamOut(BaseModel):
     status: str
     current_incident_id: Optional[int] = None
     current_incident_code: Optional[str] = None
+    skills: Optional[List[str]] = None
+    ward: Optional[str] = None
     created_at: Optional[datetime] = None
     assigned_vehicle_count: int = 0
 
@@ -679,6 +709,8 @@ class VehicleOut(BaseModel):
     assigned_team_name: Optional[str] = None
     current_incident_id: Optional[int] = None
     current_incident_code: Optional[str] = None
+    skills: Optional[List[str]] = None
+    ward: Optional[str] = None
     created_at: Optional[datetime] = None
 
 

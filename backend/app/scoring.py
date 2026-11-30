@@ -4,21 +4,21 @@ Calculates transparent, deterministic urgency scores and breakdowns without AI.
 """
 
 from typing import Dict, Any, List
+from app.domain import normalize_category
 
 CRITICAL_KEYWORDS = [
-    "child", "children", "baby", "infant", "kid", "kids",
-    "trapped", "stuck", "buried", "collapse", "collapsed",
-    "elderly", "senior", "old person", "old woman", "old man",
-    "unconscious", "bleeding", "cardiac", "heart", "stroke",
-    "drowning", "submerged", "fire", "smoke", "burn", "explosion",
-    "suffocating", "oxygen", "amputation", "critical",
+    "exposed wire", "live wire", "electrocution", "sparking", "short circuit",
+    "open manhole", "sinkhole", "collapse", "collapsed", "accident",
+    "near school", "school", "hospital", "ambulance", "main road", "highway",
+    "water main", "burst pipe", "major leak", "deep", "flooding", "submerged",
+    "critical", "hazard",
 ]
 
 WARNING_KEYWORDS = [
-    "flood", "flooded", "waterlogging", "rising water", "stranded",
-    "injured", "wound", "fracture", "pain", "fever", "diabetic",
-    "urgent", "danger", "hazard", "leaking", "gas", "electricity",
-    "short circuit", "blocked", "overflow", "cut off",
+    "no light at night", "dark", "pitch dark", "streetlight out", "flickering",
+    "waterlogging", "overflow", "overflowing", "blocked drain", "sewage",
+    "pothole", "crater", "broken road", "damaged", "uneven", "slippery",
+    "garbage pile", "rotting", "stench", "stray", "urgent", "blocked", "leaking",
 ]
 
 
@@ -48,15 +48,13 @@ def calculate_rule_based_priority(
         people_score = 5
 
     # 2. Category Urgency (0 - 35 points)
-    cat_norm = (category or "").lower().strip()
-    if cat_norm in ("rescue", "fire"):
+    cat_norm = normalize_category(category)
+    if cat_norm in ("road_damage", "water_leak"):
         cat_score = 35
-    elif cat_norm == "medical":
-        cat_score = 30
-    elif cat_norm in ("waterlogging", "flood"):
+    elif cat_norm in ("drain_blockage", "streetlight"):
         cat_score = 25
-    elif cat_norm in ("shelter", "food_water"):
-        cat_score = 15
+    elif cat_norm in ("pothole", "garbage"):
+        cat_score = 20
     else:
         cat_score = 10
 

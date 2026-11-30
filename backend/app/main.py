@@ -59,9 +59,9 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(
-    title="Disaster Management & Emergency Response Platform",
+    title="CivicPulse — Urban Issue Detection & Municipal Dispatch",
     version="0.2.0",
-    description="Cloud-Based Intelligent Disaster Management and Emergency Response Platform",
+    description="CivicPulse: Serverless Urban Issue Detection & Municipal Dispatch Platform",
     lifespan=lifespan,
     docs_url=None if is_production else "/docs",
     redoc_url=None if is_production else "/redoc",
@@ -119,3 +119,59 @@ async def health(db: AsyncSession = Depends(get_db)):
                 "error": str(e),
             },
         )
+
+
+@app.get("/stats/sla", tags=["SLA"])
+async def get_sla_stats(db: AsyncSession = Depends(get_db)):
+    """
+    Compute SLA compliance %, average resolution hours, and breaches by category on read.
+    """
+    from datetime import datetime, timezone
+    from sqlalchemy import select
+    from app.models import Incident
+    from app.domain import compute_sla_status, normalize_category
+
+    res = await db.execute(select(Incident))
+    incidents = res.scalars().all()
+
+    now = datetime.now(timezone.utc)
+    total_with_sla = 0
+    total_breached = 0
+    breaches_by_category: dict[str, int] = {}
+    resolution_hours: list[float] = []
+
+    for inc in incidents:
+        status_val = inc.status.value if hasattr(inc.status, "value") else str(inc.status)
+        cat_val = normalize_category(inc.category.value if hasattr(inc.category, "value") else str(inc.category))
+
+        if inc.sla_deadline is not None:
+            total_with_sla += 1
+            sla_st = compute_sla_status(inc.sla_deadline, status_val, now=now)
+            if sla_st == "breached":
+                total_breached += 1
+                breaches_by_category[cat_val] = breaches_by_category.get(cat_val, 0) + 1
+
+        if status_val == "resolved" and inc.created_at and inc.updated_at:
+            c_at = inc.created_at if inc.created_at.tzinfo else inc.created_at.replace(tzinfo=timezone.utc)
+            u_at = inc.updated_at if inc.updated_at.tzinfo else inc.updated_at.replace(tzinfo=timezone.utc)
+            hours = max(0.0, (u_at - c_at).total_seconds() / 3600.0)
+            resolution_hours.append(hours)
+
+    compliance_pct = (
+        round(((total_with_sla - total_breached) / total_with_sla) * 100.0, 2)
+        if total_with_sla > 0
+        else 100.0
+    )
+    avg_resolution_hours = (
+        round(sum(resolution_hours) / len(resolution_hours), 2)
+        if resolution_hours
+        else 0.0
+    )
+
+    return {
+        "compliance_pct": compliance_pct,
+        "avg_resolution_hours": avg_resolution_hours,
+        "breaches_by_category": breaches_by_category,
+        "total_with_sla": total_with_sla,
+        "total_breached": total_breached,
+    }

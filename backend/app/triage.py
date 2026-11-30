@@ -9,6 +9,14 @@ from typing import Any, Dict, List, Tuple
 
 # ── Category Weights (0 to 35 points) ─────────────────────────
 CATEGORY_WEIGHTS: Dict[str, int] = {
+    # CivicPulse categories
+    "road_damage": 35,
+    "water_leak": 30,
+    "drain_blockage": 25,
+    "streetlight": 25,
+    "pothole": 20,
+    "garbage": 15,
+    # Legacy categories (backward compatibility for Lambda triage payloads)
     "rescue": 35,
     "medical": 35,
     "food_water": 15,
@@ -33,32 +41,32 @@ def calculate_people_score(people_count: int) -> Tuple[int, str]:
 
 
 # ── Keyword Signals and Severity Weights ──────────────────────
-# Critical life-threatening emergencies (15 points each)
+# Critical civic hazards (15 points each)
 CRITICAL_KEYWORDS: Dict[str, int] = {
-    "trapped": 15,
-    "drowning": 15,
-    "unconscious": 15,
-    "bleeding": 15,
+    "exposed wire": 15,
+    "live wire": 15,
+    "electrocution": 15,
+    "open manhole": 15,
+    "sinkhole": 15,
     "collapse": 15,
     "collapsed": 15,
-    "fire": 15,
-    "electrocution": 15,
-    "suffocating": 15,
-    "crushed": 15,
-    "explosion": 15,
-    "cardiac": 15,
+    "accident": 15,
+    "water main": 15,
+    "burst pipe": 15,
+    "flooding": 15,
+    "deep": 15,
 }
 
-# High-vulnerability demographics (10 points each)
+# High-sensitivity locations & impact (10 points each)
 VULNERABILITY_KEYWORDS: Dict[str, int] = {
-    "infant": 10,
-    "child": 10,
+    "near school": 10,
+    "school": 10,
+    "hospital": 10,
+    "main road": 10,
+    "highway": 10,
+    "no light at night": 10,
     "children": 10,
-    "baby": 10,
     "elderly": 10,
-    "pregnant": 10,
-    "disabled": 10,
-    "oxygen": 10,
 }
 
 # Urgency and environmental hazard modifiers (5 points each)
@@ -68,10 +76,10 @@ URGENCY_KEYWORDS: Dict[str, int] = {
     "severe": 5,
     "hazard": 5,
     "danger": 5,
-    "rising water": 5,
-    "hypothermia": 5,
-    "smoke": 5,
-    "gas leak": 5,
+    "waterlogging": 5,
+    "overflowing": 5,
+    "sewage": 5,
+    "blocked drain": 5,
 }
 
 ALL_KEYWORDS: Dict[str, int] = {

@@ -55,7 +55,7 @@ export default function LoginPage() {
           <p className="auth-subtitle">
             {isRegister
               ? 'Register to report emergencies and track rescue responses.'
-              : 'Emergency coordination and operations management.'}
+              : 'CivicPulse — Urban issue detection and municipal dispatch.'}
           </p>
         </div>
 
@@ -94,7 +94,7 @@ export default function LoginPage() {
             label="Email address"
             id="email"
             type="email"
-            placeholder="name@organization.org"
+            placeholder="citizen@civicpulse.io"
             value={form.email}
             onChange={set('email')}
             required

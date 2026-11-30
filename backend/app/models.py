@@ -50,6 +50,14 @@ class RoleEnum(str, enum.Enum):
 
 
 class CategoryEnum(str, enum.Enum):
+    # CivicPulse categories
+    pothole = "pothole"
+    streetlight = "streetlight"
+    water_leak = "water_leak"
+    garbage = "garbage"
+    drain_blockage = "drain_blockage"
+    road_damage = "road_damage"
+    # Legacy categories (accepted on input for backward compatibility)
     rescue = "rescue"
     medical = "medical"
     food_water = "food_water"
@@ -130,6 +138,8 @@ class User(Base):
     role = Column(Enum(RoleEnum, native_enum=False), nullable=False, default=RoleEnum.citizen)
     created_at = Column(DateTime(timezone=True), default=_utcnow)
 
+    sla_deadline = Column(DateTime(timezone=True), nullable=True)
+
     # Relationships
     incidents = relationship("Incident", back_populates="reporter")
     notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")
@@ -172,6 +182,8 @@ class Incident(Base):
     auto_triaged_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=_utcnow)
     updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+    sla_deadline = Column(DateTime(timezone=True), nullable=True)
 
     # Relationships
     reporter = relationship("User", back_populates="incidents")
@@ -300,6 +312,8 @@ class ResponseTeam(Base):
     contact = Column(String(100), nullable=True)
     members_count = Column(Integer, default=5, nullable=False)
     current_incident_id = Column(Integer, ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True)
+    skills = Column(JSON, nullable=True)
+    ward = Column(String(120), nullable=True)
     created_at = Column(DateTime(timezone=True), default=_utcnow)
 
     current_incident = relationship("Incident", foreign_keys=[current_incident_id])
@@ -321,6 +335,8 @@ class Vehicle(Base):
     status = Column(Enum(VehicleStatusEnum, native_enum=False), default=VehicleStatusEnum.available, nullable=False)
     assigned_team_id = Column(Integer, ForeignKey("response_teams.id", ondelete="SET NULL"), nullable=True)
     current_incident_id = Column(Integer, ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True)
+    skills = Column(JSON, nullable=True)
+    ward = Column(String(120), nullable=True)
     created_at = Column(DateTime(timezone=True), default=_utcnow)
 
     assigned_team = relationship("ResponseTeam", back_populates="vehicles")
