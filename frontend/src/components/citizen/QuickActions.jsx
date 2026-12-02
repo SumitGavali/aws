@@ -7,41 +7,41 @@ export default function QuickActions() {
   const actions = [
     {
       id: 'report',
-      title: 'Report Emergency',
-      desc: 'Submit a new request',
+      title: 'Report an Issue',
+      desc: 'Log a street or utility issue',
       icon: AlertTriangle,
       tileClass: 'red',
       isDanger: true,
       route: '/citizen/report',
-      ariaLabel: 'Quick action: Report Emergency. Submit a new request.',
+      ariaLabel: 'Quick action: Report an Issue. Submit a new civic report.',
     },
     {
       id: 'requests',
-      title: 'My Requests',
-      desc: 'Track your reports',
+      title: 'My Reports',
+      desc: 'Track repair progress',
       icon: ClipboardList,
       tileClass: 'blue',
       route: '/citizen/requests',
-      ariaLabel: 'Quick action: My Requests. Track your submitted reports.',
+      ariaLabel: 'Quick action: My Reports. Track your submitted reports.',
     },
     {
       id: 'map',
-      title: 'Live Map',
-      desc: 'View incidents on map',
+      title: 'City Map',
+      desc: 'Explore city-wide issues',
       icon: MapIcon,
       tileClass: 'green',
       hasChevron: true,
       route: '/citizen/map',
-      ariaLabel: 'Quick action: Live Map. View real-time incidents on the map.',
+      ariaLabel: 'Quick action: City Map. View real-time issues on the map.',
     },
     {
       id: 'notifications',
       title: 'Updates',
-      desc: 'Check latest updates',
+      desc: 'Check dispatch notices',
       icon: Bell,
       tileClass: 'purple',
       route: '/citizen/updates',
-      ariaLabel: 'Quick action: Updates. Check latest emergency updates.',
+      ariaLabel: 'Quick action: Updates. Check latest municipal updates.',
     },
   ];
 
@@ -50,10 +50,10 @@ export default function QuickActions() {
       <div className="citizen-section-header">
         <div className="citizen-section-title-wrap">
           <span className="citizen-section-title">
-            <Zap size={15} strokeWidth={2.4} style={{ color: '#22C7FF' }} aria-hidden="true" />
+            <Zap size={15} strokeWidth={2.4} style={{ color: 'var(--amber-accent)' }} aria-hidden="true" />
             Quick Actions
           </span>
-          <span className="citizen-section-sub">Get help quickly or access important pages</span>
+          <span className="citizen-section-sub">Report a civic issue or check status updates</span>
         </div>
       </div>
 
@@ -94,4 +94,3 @@ export default function QuickActions() {
     </section>
   );
 }
-

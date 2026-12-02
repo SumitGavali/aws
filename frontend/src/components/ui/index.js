@@ -3,7 +3,7 @@ export { default as Input } from './Input';
 export { default as Select } from './Select';
 export { default as Textarea } from './Textarea';
 export { default as Card } from './Card';
-export { default as Badge, AutoTriagedTag } from './Badge';
+export { default as Badge, AutoTriagedTag, SlaChip } from './Badge';
 export { default as Table } from './Table';
 export { default as Modal, ConfirmDialog } from './Modal';
 export { default as Tabs } from './Tabs';

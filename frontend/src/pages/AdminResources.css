@@ -1,4 +1,4 @@
-/* ── AdminResources.css: Rescue Teams & Resources Command Page ─────── */
+/* ── AdminResources.css: Repair Crews & Fleet Operations Page ────── */
 
 .resources-page-container {
   display: flex;
@@ -34,9 +34,9 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: rgba(34, 199, 255, 0.12);
-  border: 1px solid rgba(34, 199, 255, 0.28);
-  color: var(--accent-primary, #22C7FF);
+  background: var(--accent-subdued);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+  color: var(--primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -46,7 +46,7 @@
 .resources-title-h1 {
   font-size: 24px;
   font-weight: 700;
-  color: var(--text-primary, #F8FAFC);
+  color: var(--text-primary);
   letter-spacing: -0.02em;
   margin: 0;
   line-height: 1.2;
@@ -54,7 +54,7 @@
 
 .resources-subtitle {
   font-size: 14px;
-  color: var(--text-secondary, #94A3B8);
+  color: var(--text-secondary);
   margin: 0;
   line-height: 1.4;
 }
@@ -117,63 +117,63 @@
 }
 
 .resources-stat-card.stat-tint-cyan {
-  background: rgba(34, 199, 255, 0.08);
-  border-color: rgba(34, 199, 255, 0.25);
+  background: var(--tint-blue-bg);
+  border-color: var(--tint-blue-border);
 }
 .resources-stat-card.stat-tint-cyan .resources-stat-icon-tile {
-  background: rgba(34, 199, 255, 0.15);
-  border-color: rgba(34, 199, 255, 0.3);
-  color: #22C7FF;
+  background: var(--tint-blue-icon-bg);
+  border-color: var(--tint-blue-border);
+  color: var(--tint-blue-icon);
 }
 
 .resources-stat-card.stat-tint-blue {
-  background: rgba(1, 174, 253, 0.08);
-  border-color: rgba(1, 174, 253, 0.25);
+  background: var(--tint-blue-bg);
+  border-color: var(--tint-blue-border);
 }
 .resources-stat-card.stat-tint-blue .resources-stat-icon-tile {
-  background: rgba(1, 174, 253, 0.15);
-  border-color: rgba(1, 174, 253, 0.3);
-  color: #01AEFD;
+  background: var(--tint-blue-icon-bg);
+  border-color: var(--tint-blue-border);
+  color: var(--tint-blue-icon);
 }
 
 .resources-stat-card.stat-tint-amber {
-  background: rgba(245, 158, 11, 0.08);
-  border-color: rgba(245, 158, 11, 0.25);
+  background: var(--tint-amber-bg);
+  border-color: var(--tint-amber-border);
 }
 .resources-stat-card.stat-tint-amber .resources-stat-icon-tile {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.3);
-  color: #F59E0B;
+  background: var(--tint-amber-icon-bg);
+  border-color: var(--tint-amber-border);
+  color: var(--tint-amber-icon);
 }
 
 .resources-stat-card.stat-tint-rose {
-  background: rgba(244, 63, 94, 0.08);
-  border-color: rgba(244, 63, 94, 0.25);
+  background: var(--tint-red-bg);
+  border-color: var(--tint-red-border);
 }
 .resources-stat-card.stat-tint-rose .resources-stat-icon-tile {
-  background: rgba(244, 63, 94, 0.15);
-  border-color: rgba(244, 63, 94, 0.3);
-  color: #F43F5E;
+  background: var(--tint-red-icon-bg);
+  border-color: var(--tint-red-border);
+  color: var(--tint-red-icon);
 }
 
 .resources-stat-card.stat-tint-purple {
-  background: rgba(168, 85, 247, 0.08);
-  border-color: rgba(168, 85, 247, 0.25);
+  background: var(--tint-purple-bg);
+  border-color: var(--tint-purple-border);
 }
 .resources-stat-card.stat-tint-purple .resources-stat-icon-tile {
-  background: rgba(168, 85, 247, 0.15);
-  border-color: rgba(168, 85, 247, 0.3);
-  color: #A855F7;
+  background: var(--tint-purple-icon-bg);
+  border-color: var(--tint-purple-border);
+  color: var(--tint-purple-icon);
 }
 
 .resources-stat-card.stat-tint-emerald {
-  background: rgba(34, 197, 94, 0.08);
-  border-color: rgba(34, 197, 94, 0.25);
+  background: var(--tint-green-bg);
+  border-color: var(--tint-green-border);
 }
 .resources-stat-card.stat-tint-emerald .resources-stat-icon-tile {
-  background: rgba(34, 197, 94, 0.15);
-  border-color: rgba(34, 197, 94, 0.3);
-  color: #22C55E;
+  background: var(--tint-green-icon-bg);
+  border-color: var(--tint-green-border);
+  color: var(--tint-green-icon);
 }
 
 .resources-stat-content {
@@ -309,9 +309,9 @@
 }
 
 .resources-tab-btn.is-active .resources-tab-count {
-  background: rgba(1, 174, 253, 0.15);
-  border-color: rgba(1, 174, 253, 0.35);
-  color: var(--cyan-bright, var(--primary));
+  background: var(--accent-subdued);
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  color: var(--primary);
 }
 
 /* ── Toolbar ──────────────────────────────────────────────────────── */
@@ -335,9 +335,9 @@
 .resources-search-wrap .ui-input {
   height: 40px;
   border-radius: 8px;
-  background: var(--bg-surface, #161B22);
-  border: 1px solid var(--border-default, #1F2937);
-  color: var(--text-primary, #F8FAFC);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
 }
 
 .resources-filter-wrap {
@@ -351,10 +351,9 @@
 .resources-filter-wrap .ui-select {
   height: 40px;
   border-radius: 8px;
-  background: var(--bg-surface, #161B22);
-  border: 1px solid var(--border-default, #1F2937);
-  color: var(--text-primary, #F8FAFC);
-  color-scheme: dark;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
 }
 
 .resources-refresh-btn {
@@ -365,17 +364,17 @@
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  border: 1px solid var(--border-default, #1F2937);
-  background: var(--bg-surface, #161B22);
-  color: var(--text-secondary, #94A3B8);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .resources-refresh-btn:hover {
-  background: var(--bg-surface-hover, #1C2430);
-  color: var(--text-primary, #F8FAFC);
-  border-color: var(--border-hover, #374151);
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+  border-color: var(--border-hover);
 }
 
 .resources-add-btn {
@@ -392,8 +391,8 @@
 
 /* ── Table Card & Structure ────────────────────────────────────────── */
 .resources-table-card {
-  background: var(--bg-surface, #161B22);
-  border: 1px solid var(--border-default, #1F2937);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 12px;
   overflow: hidden;
   padding: 0 !important;
@@ -476,12 +475,12 @@
 .vehicle-plate-badge {
   display: inline-block;
   padding: 1px 6px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-surface-subdued);
+  border: 1px solid var(--border-default);
   border-radius: 4px;
   font-size: 11px;
   font-family: monospace;
-  color: #22C7FF;
+  color: var(--primary);
   width: fit-content;
   white-space: nowrap;
   flex-shrink: 0;
@@ -495,9 +494,9 @@
   font-size: 11px;
   font-family: monospace;
   font-weight: 600;
-  background: 'rgba(34, 199, 255, 0.1)';
-  color: #22C7FF;
-  border: 1px solid rgba(34, 199, 255, 0.3);
+  background: var(--accent-subdued);
+  color: var(--primary);
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -593,27 +592,27 @@
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  border: 1px solid var(--border-default, #1F2937);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--text-secondary, #94A3B8);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface-subdued);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.15s ease;
   flex-shrink: 0;
 }
 
 .resources-action-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-primary, #F8FAFC);
-  border-color: var(--border-hover, #374151);
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+  border-color: var(--border-hover);
 }
 
 .resources-action-btn.btn-dispatch {
-  color: var(--accent-primary, #22C7FF);
-  border-color: rgba(34, 199, 255, 0.3);
-  background: rgba(34, 199, 255, 0.08);
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 32%, transparent);
+  background: var(--accent-subdued);
 }
 .resources-action-btn.btn-dispatch:hover {
-  background: rgba(34, 199, 255, 0.2);
+  background: var(--primary);
   color: #FFFFFF;
 }
 

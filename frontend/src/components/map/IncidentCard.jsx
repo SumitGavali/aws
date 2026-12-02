@@ -1,34 +1,11 @@
-import {
-  AlertTriangle,
-  Activity,
-  HeartPulse,
-  Home,
-  Users,
-  HelpCircle,
-  Clock,
-  MapPin,
-} from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { formatRelativeTime } from '../ui/Timeline';
-
-const CATEGORY_ICONS = {
-  rescue: AlertTriangle,
-  waterlogging: Activity,
-  flood: Activity,
-  medical: HeartPulse,
-  food_water: Users,
-  shelter: Home,
-  other: HelpCircle,
-};
-
-const CATEGORY_COLORS = {
-  rescue: '#F04438',
-  waterlogging: '#F59E0B',
-  flood: '#F59E0B',
-  medical: '#00BFFF',
-  food_water: '#FACC15',
-  shelter: '#22C55E',
-  other: '#01AEFD',
-};
+import { SlaChip } from '../ui';
+import {
+  getCategoryMeta,
+  getCategoryLabel,
+  getSeverityLabel,
+} from '../../config/domain';
 
 const PRIORITY_BADGE_CLASSES = {
   critical: 'priority-badge-critical',
@@ -39,14 +16,17 @@ const PRIORITY_BADGE_CLASSES = {
 };
 
 export default function IncidentCard({ incident, isSelected, onClick }) {
-  const CatIcon = CATEGORY_ICONS[incident.category] || HelpCircle;
-  const catColor = CATEGORY_COLORS[incident.category] || '#01AEFD';
-  const priorityClass = PRIORITY_BADGE_CLASSES[incident.priority] || 'priority-badge-medium';
+  const catMeta = getCategoryMeta(incident.category);
+  const CatIcon = catMeta.iconComponent;
+  const catColor = catMeta.color;
+  const prioKey = (incident.priority || 'medium').toLowerCase();
+  const priorityClass = PRIORITY_BADGE_CLASSES[prioKey] || 'priority-badge-medium';
 
-  const displayCode = incident.public_code || `#DR-${incident.id}`;
+  const displayCode = incident.public_code || `#CP-${incident.id}`;
+  const catLabel = getCategoryLabel(incident.category, incident.category_label);
   const displayTitle = incident.isOwn
-    ? (incident.title || incident.description || 'Emergency Incident')
-    : (incident.headline || `${(incident.category || 'Incident').replace('_', ' ')} incident in ${incident.displayArea}`);
+    ? (incident.title || incident.description || `${catLabel} issue`)
+    : (incident.headline || `${catLabel} in ${incident.displayArea}`);
   const displayTime = formatRelativeTime(incident.created_at);
 
   const handleKeyDown = (e) => {
@@ -61,13 +41,12 @@ export default function IncidentCard({ incident, isSelected, onClick }) {
       role="button"
       tabIndex={0}
       aria-pressed={isSelected}
-      aria-label={`Incident ${displayCode}: ${displayTitle}, Priority ${incident.priority}, Location ${incident.displayArea}`}
+      aria-label={`Issue ${displayCode}: ${displayTitle}, Severity ${getSeverityLabel(incident.priority)}, Location ${incident.displayArea}`}
       className={`map-incident-card-item ${isSelected ? 'is-selected' : ''}`}
       onClick={() => onClick(incident)}
       onKeyDown={handleKeyDown}
       id={`incident-card-${incident.id}`}
     >
-      {/* 52px rounded icon tile tinted by category */}
       <div
         className="map-card-cat-tile"
         style={{
@@ -77,28 +56,26 @@ export default function IncidentCard({ incident, isSelected, onClick }) {
         }}
         aria-hidden="true"
       >
-        <CatIcon size={24} strokeWidth={2.2} />
+        <CatIcon size={22} strokeWidth={2.2} />
       </div>
 
       <div className="map-card-content">
-        {/* First line: #DR-1023 in Inter + Pill priority badge + optional Mine tag + right-aligned relative time */}
         <div className="map-card-top-row">
-          <div className="map-card-code-group">
+          <div className="map-card-code-group" style={{ flexWrap: 'wrap' }}>
             <span className="map-card-code">{displayCode}</span>
             <span className={`priority-badge-pill ${priorityClass}`}>
-              {incident.priority ? (incident.priority.charAt(0).toUpperCase() + incident.priority.slice(1)) : 'Medium'}
+              {getSeverityLabel(incident.priority, incident.priority_label)}
             </span>
+            <SlaChip incident={incident} size="sm" showCountdown={false} />
             {incident.isOwn && <span className="map-tag-mine">Mine</span>}
           </div>
           <span className="map-card-time">{displayTime}</span>
         </div>
 
-        {/* Second line: Bold 17px title */}
         <div className="map-card-title" title={displayTitle}>
           {displayTitle}
         </div>
 
-        {/* Third line: Muted location */}
         <div className="map-card-loc">
           <MapPin size={13} strokeWidth={2} className="map-loc-pin" />
           <span>{incident.displayArea}</span>

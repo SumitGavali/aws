@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { FileText, Clock, ShieldCheck, Check, ChevronRight } from 'lucide-react';
+import { FileText, Clock, Wrench, Check, ChevronRight } from 'lucide-react';
 
 export default function SummaryCards({ counts, loading }) {
   const navigate = useNavigate();
@@ -7,48 +7,48 @@ export default function SummaryCards({ counts, loading }) {
   const cards = [
     {
       id: 'total',
-      label: 'Total Requests',
+      label: 'Total Reports',
       sub: 'All time',
       value: counts?.total ?? 0,
       icon: FileText,
       tileClass: 'blue',
       route: '/citizen/requests',
-      ariaLabel: `Total requests: ${counts?.total ?? 0}. Click to view all requests.`,
+      ariaLabel: `Total reports: ${counts?.total ?? 0}. Click to view all reports.`,
     },
     {
       id: 'under_review',
-      label: 'Under Review',
-      sub: 'Being evaluated',
+      label: 'Triaged',
+      sub: 'Under assessment',
       value: counts?.underReview ?? 0,
       icon: Clock,
       tileClass: 'amber',
       route: '/citizen/requests?status=under_review',
-      ariaLabel: `Under review requests: ${counts?.underReview ?? 0}. Click to filter by under review.`,
+      ariaLabel: `Triaged reports: ${counts?.underReview ?? 0}. Click to filter by triaged.`,
     },
     {
       id: 'in_progress',
-      label: 'Response in Progress',
-      sub: 'Team assigned',
+      label: 'Repair In Progress',
+      sub: 'Crew dispatched',
       value: counts?.inProgress ?? 0,
-      icon: ShieldCheck,
+      icon: Wrench,
       tileClass: 'green',
       route: '/citizen/requests?status=in_progress',
-      ariaLabel: `Response in progress requests: ${counts?.inProgress ?? 0}. Click to filter by in progress.`,
+      ariaLabel: `Repair in progress reports: ${counts?.inProgress ?? 0}. Click to filter by in progress.`,
     },
     {
       id: 'resolved',
-      label: 'Resolved',
-      sub: 'Successfully completed',
+      label: 'Fixed',
+      sub: 'Completed repairs',
       value: counts?.resolved ?? 0,
       icon: Check,
       tileClass: 'purple',
       route: '/citizen/requests?status=resolved',
-      ariaLabel: `Resolved requests: ${counts?.resolved ?? 0}. Click to filter by resolved.`,
+      ariaLabel: `Fixed reports: ${counts?.resolved ?? 0}. Click to filter by fixed.`,
     },
   ];
 
   return (
-    <section className="citizen-summary-grid" aria-label="Request statistics summary">
+    <section className="citizen-summary-grid" aria-label="Report statistics summary">
       {cards.map((c) => {
         const Icon = c.icon;
         return (
@@ -85,4 +85,3 @@ export default function SummaryCards({ counts, loading }) {
     </section>
   );
 }
-

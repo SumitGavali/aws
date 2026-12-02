@@ -33,6 +33,7 @@ import {
   SkeletonTableRow,
   ErrorBoundary,
 } from '../components/ui';
+import { FEATURE_FLAGS, getCategoryLabel } from '../config/domain';
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -53,7 +54,8 @@ const SUPPLY_CAT_META = {
 
 export default function AdminResources() {
   const toast = useToast();
-  const [activeTab, setActiveTab] = useState('teams'); // 'teams' | 'vehicles' | 'supplies' | 'shelters'
+  const showLegacy = FEATURE_FLAGS.ENABLE_LEGACY_DISASTER_LAYERS;
+  const [activeTab, setActiveTab] = useState('teams'); // 'teams' | 'vehicles' | ('supplies' | 'shelters' if legacy)
 
   // ── Summary State ──────────────────────────────────────────────────
   const [summary, setSummary] = useState(null);
@@ -234,10 +236,15 @@ export default function AdminResources() {
     loadSummary();
     loadTeams();
     loadVehicles();
-    loadSupplies();
-    loadShelters();
+    if (showLegacy) {
+      loadSupplies();
+      loadShelters();
+    } else {
+      setSuppliesLoading(false);
+      setSheltersLoading(false);
+    }
     loadIncidents();
-  }, [loadSummary, loadTeams, loadVehicles, loadSupplies, loadShelters, loadIncidents]);
+  }, [loadSummary, loadTeams, loadVehicles, loadSupplies, loadShelters, loadIncidents, showLegacy]);
 
   useEffect(() => {
     reloadAll();
@@ -779,7 +786,7 @@ export default function AdminResources() {
   }, [shelters, searchTerm, statusFilter]);
 
   const handleTabKeyDown = (e, currentKey) => {
-    const tabKeys = ['teams', 'vehicles', 'supplies', 'shelters'];
+    const tabKeys = showLegacy ? ['teams', 'vehicles', 'supplies', 'shelters'] : ['teams', 'vehicles'];
     const currentIndex = tabKeys.indexOf(currentKey);
     let targetIndex = -1;
     if (e.key === 'ArrowRight') {
@@ -810,12 +817,12 @@ export default function AdminResources() {
           <div className="resources-title-group">
             <div className="resources-title-row">
               <div className="resources-title-icon-tile">
-                <Truck size={20} strokeWidth={2} />
+                <Users size={20} strokeWidth={2} />
               </div>
-              <h1 className="resources-title-h1">Rescue Teams & Resources</h1>
+              <h1 className="resources-title-h1">Repair Crews</h1>
             </div>
             <p className="resources-subtitle">
-              Command personnel, dispatch vehicles, manage relief inventory, and track shelter intake.
+              Manage municipal repair crews, ward assignments, skills, and service fleet vehicles.
             </p>
           </div>
           <div className="resources-header-actions">
@@ -826,7 +833,7 @@ export default function AdminResources() {
               style={{ height: '40px' }}
             >
               <RotateCcw size={16} style={{ marginRight: '8px', flexShrink: 0 }} />
-              Release Resources
+              Release Crew
             </Button>
             <Button
               variant="primary"
@@ -835,20 +842,23 @@ export default function AdminResources() {
               style={{ height: '40px' }}
             >
               <Send size={16} style={{ marginRight: '8px', flexShrink: 0 }} />
-              Dispatch to Incident
+              Dispatch to Issue
             </Button>
           </div>
         </div>
 
-        {/* ── Top Summary Strip (4 Compact Tinted Stat Cards) ─────────── */}
-        <div className="resources-summary-grid">
+        {/* ── Top Summary Strip ─────────── */}
+        <div
+          className="resources-summary-grid"
+          style={!showLegacy ? { gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' } : undefined}
+        >
           <div className="resources-stat-card stat-tint-cyan">
             <div className="resources-stat-content">
-              <div className="resources-stat-label">Available Teams</div>
+              <div className="resources-stat-label">Available Crews</div>
               <div className="resources-stat-value">
                 {summaryLoading ? '...' : `${summary?.available_teams ?? 0} / ${summary?.total_teams ?? 0}`}
               </div>
-              <div className="resources-stat-meta">Ready for emergency deployment</div>
+              <div className="resources-stat-meta">Ready for municipal dispatch</div>
             </div>
             <div className="resources-stat-icon-tile">
               <Users size={20} />
@@ -861,46 +871,50 @@ export default function AdminResources() {
               <div className="resources-stat-value">
                 {summaryLoading ? '...' : `${summary?.vehicles_in_use ?? 0} / ${summary?.total_vehicles ?? 0}`}
               </div>
-              <div className="resources-stat-meta">Deployed on active operations</div>
+              <div className="resources-stat-meta">Deployed on active repairs</div>
             </div>
             <div className="resources-stat-icon-tile">
               <Truck size={20} />
             </div>
           </div>
 
-          <div className="resources-stat-card stat-tint-rose">
-            <div className="resources-stat-content">
-              <div className="resources-stat-label">Low-Stock Supplies</div>
-              <div className="resources-stat-value">
-                {summaryLoading ? '...' : `${summary?.low_stock_items ?? 0}`}
+          {showLegacy && (
+            <>
+              <div className="resources-stat-card stat-tint-rose">
+                <div className="resources-stat-content">
+                  <div className="resources-stat-label">Low-Stock Supplies</div>
+                  <div className="resources-stat-value">
+                    {summaryLoading ? '...' : `${summary?.low_stock_items ?? 0}`}
+                  </div>
+                  <div className="resources-stat-meta">
+                    {summary?.low_stock_items > 0 ? 'Urgent restock needed' : 'All stock levels healthy'}
+                  </div>
+                </div>
+                <div className="resources-stat-icon-tile">
+                  <AlertTriangle size={20} />
+                </div>
               </div>
-              <div className="resources-stat-meta">
-                {summary?.low_stock_items > 0 ? 'Urgent restock needed' : 'All stock levels healthy'}
-              </div>
-            </div>
-            <div className="resources-stat-icon-tile">
-              <AlertTriangle size={20} />
-            </div>
-          </div>
 
-          <div className="resources-stat-card stat-tint-emerald">
-            <div className="resources-stat-content">
-              <div className="resources-stat-label">Free Shelter Beds</div>
-              <div className="resources-stat-value">
-                {summaryLoading ? '...' : (summary?.free_shelter_beds ?? 0).toLocaleString()}
+              <div className="resources-stat-card stat-tint-emerald">
+                <div className="resources-stat-content">
+                  <div className="resources-stat-label">Free Shelter Beds</div>
+                  <div className="resources-stat-value">
+                    {summaryLoading ? '...' : (summary?.free_shelter_beds ?? 0).toLocaleString()}
+                  </div>
+                  <div className="resources-stat-meta">
+                    Across {summary?.total_shelters ?? 0} shelters
+                  </div>
+                </div>
+                <div className="resources-stat-icon-tile">
+                  <Home size={20} />
+                </div>
               </div>
-              <div className="resources-stat-meta">
-                Across {summary?.total_shelters ?? 0} emergency shelters
-              </div>
-            </div>
-            <div className="resources-stat-icon-tile">
-              <Home size={20} />
-            </div>
-          </div>
+            </>
+          )}
         </div>
 
         {/* ── Tabs Navigation Bar ────────────────────────────────────── */}
-        <div className="resources-tabs-container" role="tablist" aria-label="Rescue Teams & Resources Tabs">
+        <div className="resources-tabs-container" role="tablist" aria-label="Repair Crews & Fleet Tabs">
           <button
             type="button"
             role="tab"
@@ -909,11 +923,11 @@ export default function AdminResources() {
             aria-controls="panel-teams"
             tabIndex={activeTab === 'teams' ? 0 : -1}
             onKeyDown={(e) => handleTabKeyDown(e, 'teams')}
-            onClick={() => { setActiveTab('teams'); setSearchTerm(''); setStatusFilter('all'); }}
+            onClick={() => { setActiveTab('teams'); setSearchTerm(''); setStatusFilter(''); }}
             className={`resources-tab-btn ${activeTab === 'teams' ? 'is-active' : ''}`}
           >
             <Users size={18} style={{ flexShrink: 0 }} />
-            <span className="resources-tab-label">Response Teams</span>
+            <span className="resources-tab-label">Repair Crews</span>
             <span className="resources-tab-count">{teams.length}</span>
           </button>
 
@@ -925,7 +939,7 @@ export default function AdminResources() {
             aria-controls="panel-vehicles"
             tabIndex={activeTab === 'vehicles' ? 0 : -1}
             onKeyDown={(e) => handleTabKeyDown(e, 'vehicles')}
-            onClick={() => { setActiveTab('vehicles'); setSearchTerm(''); setStatusFilter('all'); }}
+            onClick={() => { setActiveTab('vehicles'); setSearchTerm(''); setStatusFilter(''); }}
             className={`resources-tab-btn ${activeTab === 'vehicles' ? 'is-active' : ''}`}
           >
             <Truck size={18} style={{ flexShrink: 0 }} />
@@ -933,37 +947,41 @@ export default function AdminResources() {
             <span className="resources-tab-count">{vehicles.length}</span>
           </button>
 
-          <button
-            type="button"
-            role="tab"
-            id="tab-supplies"
-            aria-selected={activeTab === 'supplies'}
-            aria-controls="panel-supplies"
-            tabIndex={activeTab === 'supplies' ? 0 : -1}
-            onKeyDown={(e) => handleTabKeyDown(e, 'supplies')}
-            onClick={() => { setActiveTab('supplies'); setSearchTerm(''); setStatusFilter('all'); }}
-            className={`resources-tab-btn ${activeTab === 'supplies' ? 'is-active' : ''}`}
-          >
-            <Package size={18} style={{ flexShrink: 0 }} />
-            <span className="resources-tab-label">Relief Supplies</span>
-            <span className="resources-tab-count">{supplies.length}</span>
-          </button>
+          {showLegacy && (
+            <>
+              <button
+                type="button"
+                role="tab"
+                id="tab-supplies"
+                aria-selected={activeTab === 'supplies'}
+                aria-controls="panel-supplies"
+                tabIndex={activeTab === 'supplies' ? 0 : -1}
+                onKeyDown={(e) => handleTabKeyDown(e, 'supplies')}
+                onClick={() => { setActiveTab('supplies'); setSearchTerm(''); setStatusFilter(''); }}
+                className={`resources-tab-btn ${activeTab === 'supplies' ? 'is-active' : ''}`}
+              >
+                <Package size={18} style={{ flexShrink: 0 }} />
+                <span className="resources-tab-label">Relief Supplies</span>
+                <span className="resources-tab-count">{supplies.length}</span>
+              </button>
 
-          <button
-            type="button"
-            role="tab"
-            id="tab-shelters"
-            aria-selected={activeTab === 'shelters'}
-            aria-controls="panel-shelters"
-            tabIndex={activeTab === 'shelters' ? 0 : -1}
-            onKeyDown={(e) => handleTabKeyDown(e, 'shelters')}
-            onClick={() => { setActiveTab('shelters'); setSearchTerm(''); setStatusFilter('all'); }}
-            className={`resources-tab-btn ${activeTab === 'shelters' ? 'is-active' : ''}`}
-          >
-            <Home size={18} style={{ flexShrink: 0 }} />
-            <span className="resources-tab-label">Shelters</span>
-            <span className="resources-tab-count">{shelters.length}</span>
-          </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-shelters"
+                aria-selected={activeTab === 'shelters'}
+                aria-controls="panel-shelters"
+                tabIndex={activeTab === 'shelters' ? 0 : -1}
+                onKeyDown={(e) => handleTabKeyDown(e, 'shelters')}
+                onClick={() => { setActiveTab('shelters'); setSearchTerm(''); setStatusFilter(''); }}
+                className={`resources-tab-btn ${activeTab === 'shelters' ? 'is-active' : ''}`}
+              >
+                <Home size={18} style={{ flexShrink: 0 }} />
+                <span className="resources-tab-label">Shelters</span>
+                <span className="resources-tab-count">{shelters.length}</span>
+              </button>
+            </>
+          )}
         </div>
 
         {/* ── Toolbar: Search, Filter, Refresh, Add Action ────────────── */}
@@ -983,11 +1001,11 @@ export default function AdminResources() {
               <Select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                aria-label="Filter teams by status"
+                aria-label="Filter crews by status"
                 options={[
-                  { value: 'all', label: 'All Statuses' },
+                  { value: '', label: 'All Statuses' },
                   { value: 'available', label: 'Available' },
-                  { value: 'busy', label: 'Busy' },
+                  { value: 'busy', label: 'Dispatched' },
                 ]}
               />
             )}
@@ -997,7 +1015,7 @@ export default function AdminResources() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 aria-label="Filter vehicles by status"
                 options={[
-                  { value: 'all', label: 'All Statuses' },
+                  { value: '', label: 'All Statuses' },
                   { value: 'available', label: 'Available' },
                   { value: 'in_use', label: 'In Use' },
                   { value: 'maintenance', label: 'Maintenance' },
@@ -1086,11 +1104,11 @@ export default function AdminResources() {
                 </colgroup>
                 <thead>
                   <tr>
-                    <th>Team Name & Unit</th>
-                    <th>Personnel</th>
+                    <th>Crew Name &amp; Ward</th>
+                    <th>Crew Size</th>
                     <th>Contact</th>
                     <th>Status</th>
-                    <th>Assigned Incident</th>
+                    <th>Assigned Issue</th>
                     <th>Vehicles</th>
                     <th className="actions-col-3" style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
@@ -1104,10 +1122,10 @@ export default function AdminResources() {
                     <tr>
                       <td colSpan={7} style={{ padding: '48px 16px', textAlign: 'center' }}>
                         <EmptyState
-                          icon={Users}
-                          title="No teams found"
-                          description={searchTerm || statusFilter !== 'all' ? 'Try clearing your filters' : 'Register your first emergency response unit.'}
-                          actionLabel="Add Team"
+                          illustration="crews"
+                          title="No repair crews found"
+                          description={searchTerm || statusFilter ? 'Try clearing your filters' : 'Register your first municipal repair crew.'}
+                          actionLabel="Add Repair Crew"
                           onAction={openCreateTeam}
                         />
                       </td>
@@ -1118,19 +1136,31 @@ export default function AdminResources() {
                         <td>
                           <div className="team-name-cell">
                             <span className="team-name-text" title={team.name}>{team.name}</span>
-                            <span className="team-id-text">ID #{team.id}</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+                              <span className="team-id-text">ID #{team.id}</span>
+                              {team.ward && (
+                                <span style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 999, background: 'var(--accent-subdued)', color: 'var(--primary)', fontWeight: 600 }}>
+                                  {team.ward}
+                                </span>
+                              )}
+                              {Array.isArray(team.skills) && team.skills.slice(0, 3).map((sk) => (
+                                <span key={sk} style={{ fontSize: 10, padding: '1px 6px', borderRadius: 999, background: 'var(--bg-surface-subdued)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>
+                                  {sk.replace(/_/g, ' ')}
+                                </span>
+                              ))}
+                            </div>
                           </div>
                         </td>
                         <td className="cell-nowrap">
                           <div className="icon-label-inline">
-                            <Users size={16} style={{ color: '#22C7FF', flexShrink: 0 }} />
+                            <Users size={16} style={{ color: 'var(--primary)', flexShrink: 0 }} />
                             <span>{team.members_count} members</span>
                           </div>
                         </td>
                         <td className="cell-tabular">
                           {team.contact ? (
                             <div className="icon-label-inline" title={team.contact}>
-                              <Phone size={14} style={{ color: '#64748B', flexShrink: 0 }} />
+                              <Phone size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                               <span>{team.contact}</span>
                             </div>
                           ) : '—'}
@@ -1144,7 +1174,7 @@ export default function AdminResources() {
                           ) : (
                             <span className="status-pill status-busy">
                               <span className="status-pill-dot" />
-                              Busy
+                              Dispatched
                             </span>
                           )}
                         </td>
@@ -1154,17 +1184,17 @@ export default function AdminResources() {
                               {team.current_incident_code}
                             </span>
                           ) : (
-                            <span style={{ color: '#64748B', fontSize: '12px' }}>Unassigned</span>
+                            <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>Unassigned</span>
                           )}
                         </td>
                         <td className="cell-tabular">
                           {(team.assigned_vehicle_count ?? 0) > 0 ? (
-                            <span className="icon-label-inline" style={{ color: '#22C7FF', fontWeight: 600 }}>
+                            <span className="icon-label-inline" style={{ color: 'var(--primary)', fontWeight: 600 }}>
                               <Truck size={14} style={{ flexShrink: 0 }} />
                               <span>{team.assigned_vehicle_count} active</span>
                             </span>
                           ) : (
-                            <span style={{ color: '#64748B' }}>0</span>
+                            <span style={{ color: 'var(--text-muted)' }}>0</span>
                           )}
                         </td>
                         <td className="actions-col-3" style={{ textAlign: 'right' }}>
@@ -1252,9 +1282,9 @@ export default function AdminResources() {
                     <tr>
                       <td colSpan={6} style={{ padding: '48px 16px', textAlign: 'center' }}>
                         <EmptyState
-                          icon={Truck}
+                          illustration="crews"
                           title="No vehicles found"
-                          description={searchTerm || statusFilter !== 'all' ? 'Try clearing your filters' : 'Register your emergency fleet vehicles.'}
+                          description={searchTerm || statusFilter ? 'Try clearing your filters' : 'Register municipal service fleet vehicles.'}
                           actionLabel="Add Vehicle"
                           onAction={openCreateVehicle}
                         />
@@ -1371,8 +1401,8 @@ export default function AdminResources() {
           </Card>
         )}
 
-        {/* ── TAB 3: SUPPLIES ─────────────────────────────────────────── */}
-        {activeTab === 'supplies' && (
+        {/* ── TAB 3: SUPPLIES (Legacy gated) ──────────────────────────── */}
+        {showLegacy && activeTab === 'supplies' && (
           <Card id="panel-supplies" role="tabpanel" aria-labelledby="tab-supplies" padding="none" className="resources-table-card">
             <div className="resources-table-scroll">
               <table className="resources-table">
@@ -1542,8 +1572,8 @@ export default function AdminResources() {
           </Card>
         )}
 
-        {/* ── TAB 4: SHELTERS ─────────────────────────────────────────── */}
-        {activeTab === 'shelters' && (
+        {/* ── TAB 4: SHELTERS (Legacy gated) ──────────────────────────── */}
+        {showLegacy && activeTab === 'shelters' && (
           <Card id="panel-shelters" role="tabpanel" aria-labelledby="tab-shelters" padding="none" className="resources-table-card">
             <div className="resources-table-scroll">
               <table className="resources-table">
@@ -1689,25 +1719,25 @@ export default function AdminResources() {
         <Modal
           isOpen={teamModalOpen}
           onClose={() => setTeamModalOpen(false)}
-          title={editingTeam ? 'Edit Response Team' : 'Register Response Team'}
+          title={editingTeam ? 'Edit Repair Crew' : 'Register Repair Crew'}
         >
           <form onSubmit={handleSaveTeam} className="space-y-4">
             <Input
-              label="Team Name"
+              label="Crew Name"
               required
               value={teamForm.name}
               onChange={(e) => setTeamForm({ ...teamForm, name: e.target.value })}
-              placeholder="e.g. Pune Fire Brigade - Unit 4"
+              placeholder="e.g. Kothrud Road & Civil Crew - Unit 4"
             />
             <div className="grid grid-cols-2 gap-3">
               <Input
-                label="Emergency Contact"
+                label="Crew Dispatch Contact"
                 value={teamForm.contact}
                 onChange={(e) => setTeamForm({ ...teamForm, contact: e.target.value })}
                 placeholder="+91 20 2544 0101"
               />
               <Input
-                label="Members Count"
+                label="Crew Size (Members)"
                 type="number"
                 min="1"
                 required
@@ -1739,15 +1769,15 @@ export default function AdminResources() {
               onChange={(e) => setTeamForm({ ...teamForm, status: e.target.value })}
               options={[
                 { value: 'available', label: 'Available for Dispatch' },
-                { value: 'busy', label: 'Busy / Deployed on Field' },
+                { value: 'busy', label: 'Dispatched / Active on Field' },
               ]}
             />
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 10, borderTop: '1px solid var(--border-default)' }}>
               <Button type="button" variant="outline" onClick={() => setTeamModalOpen(false)}>
                 Cancel
               </Button>
               <Button type="submit" variant="primary" loading={savingTeam}>
-                {editingTeam ? 'Save Changes' : 'Create Team'}
+                {editingTeam ? 'Save Changes' : 'Create Crew'}
               </Button>
             </div>
           </form>
@@ -1976,60 +2006,55 @@ export default function AdminResources() {
           </form>
         </Modal>
 
-        {/* ── MODAL: COMBINED DISPATCH TO INCIDENT ────────────────────── */}
+        {/* ── MODAL: COMBINED DISPATCH TO ISSUE ───────────────────────── */}
         <Modal
           isOpen={dispatchModalOpen}
           onClose={() => setDispatchModalOpen(false)}
-          title="Dispatch Emergency Resources to Incident"
+          title="Dispatch Repair Crew to Issue"
         >
           <form onSubmit={handleDispatchSubmit} className="space-y-4">
-            {/* Incident Picker */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Target Incident *
+              <label className="ui-label" style={{ display: 'block', marginBottom: 6 }}>
+                Target Issue *
               </label>
-              <select
+              <Select
                 value={dispatchForm.incident_id}
                 onChange={(e) => setDispatchForm({ ...dispatchForm, incident_id: e.target.value })}
                 required
-                className="w-full bg-[#111C26] border border-[#243442] rounded-lg text-sm text-slate-200 px-3 py-2.5 focus:outline-none focus:border-cyan-500 font-mono"
               >
-                <option value="">-- Select Active Emergency Incident --</option>
+                <option value="">-- Select Open Issue --</option>
                 {incidents.map((inc) => (
                   <option key={inc.id} value={inc.id}>
-                    [{inc.public_code}] {inc.category.toUpperCase()} &mdash; {inc.address} ({inc.priority})
+                    [{inc.public_code}] {getCategoryLabel(inc.category, inc.category_label)} — {inc.address} ({inc.priority})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
-            {/* Select Team */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Assign Response Team (Optional)
+              <label className="ui-label" style={{ display: 'block', marginBottom: 6 }}>
+                Assign Repair Crew (Optional)
               </label>
-              <select
+              <Select
                 value={dispatchForm.team_id}
                 onChange={(e) => setDispatchForm({ ...dispatchForm, team_id: e.target.value })}
-                className="w-full bg-[#111C26] border border-[#243442] rounded-lg text-sm text-slate-200 px-3 py-2.5 focus:outline-none focus:border-cyan-500"
               >
-                <option value="">-- No Team (Supplies / Vehicles Only) --</option>
+                <option value="">-- No Crew (Vehicles Only) --</option>
                 {teams
                   .filter((t) => t.status === 'available' || String(t.id) === dispatchForm.team_id)
                   .map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name} ({t.members_count} members)
+                      {t.name} ({t.members_count} members{t.ward ? ` · ${t.ward}` : ''})
                     </option>
                   ))}
-              </select>
+              </Select>
             </div>
 
-            {/* Select Vehicles (Checkboxes) */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+              <label className="ui-label" style={{ display: 'block', marginBottom: 6 }}>
                 Assign Fleet Vehicles ({dispatchForm.vehicle_ids.length} selected)
               </label>
-              <div className="max-h-36 overflow-y-auto space-y-1.5 p-2 bg-[#0C1117] border border-[#243442] rounded-lg">
+              <div style={{ maxHeight: 150, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, padding: 8, background: 'var(--bg-surface-subdued)', border: '1px solid var(--border-default)', borderRadius: 8 }}>
                 {vehicles
                   .filter((v) => v.status === 'available' || dispatchForm.vehicle_ids.includes(v.id))
                   .map((v) => {
@@ -2037,38 +2062,39 @@ export default function AdminResources() {
                     return (
                       <label
                         key={v.id}
-                        className={`flex items-center justify-between p-2 rounded cursor-pointer transition-colors ${
-                          isChecked ? 'bg-cyan-950/60 border border-cyan-800/60' : 'hover:bg-slate-800/40'
-                        }`}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: 8,
+                          borderRadius: 6,
+                          cursor: 'pointer',
+                          background: isChecked ? 'var(--accent-subdued)' : 'transparent',
+                          border: isChecked ? '1px solid var(--primary)' : '1px solid transparent',
+                        }}
                       >
-                        <div className="flex items-center gap-2">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <input
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => handleToggleDispatchVehicle(v.id)}
-                            className="h-4 w-4 rounded bg-slate-800 border-slate-700 text-cyan-500 focus:ring-cyan-500"
                           />
-                          <span className="text-sm font-medium text-slate-200">{v.name}</span>
+                          <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>{v.name}</span>
                         </div>
-                        <span className="text-xs font-mono text-cyan-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">
-                          {v.plate}
-                        </span>
+                        <span className="vehicle-plate-badge">{v.plate}</span>
                       </label>
                     );
                   })}
                 {vehicles.filter((v) => v.status === 'available').length === 0 && (
-                  <div className="text-xs text-slate-500 p-2 text-center">No available vehicles in reserve</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', padding: 8, textAlign: 'center' }}>No available vehicles in reserve</div>
                 )}
               </div>
             </div>
 
-            {/* Allocate Supplies */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                  Allocate Supplies
-                </label>
-                <div className="relative">
+            {showLegacy && (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <label className="ui-label">Allocate Supplies</label>
                   <select
                     onChange={(e) => {
                       const sup = supplies.find((s) => String(s.id) === e.target.value);
@@ -2076,11 +2102,10 @@ export default function AdminResources() {
                       e.target.value = '';
                     }}
                     defaultValue=""
-                    className="text-xs bg-slate-800 border border-slate-700 text-cyan-300 rounded px-2 py-1"
+                    className="ui-select"
+                    style={{ width: 'auto', height: 28, fontSize: 11 }}
                   >
-                    <option value="" disabled>
-                      + Add item from inventory...
-                    </option>
+                    <option value="" disabled>+ Add item from inventory...</option>
                     {supplies
                       .filter((s) => s.quantity > 0 && !dispatchForm.supplies.some((ds) => ds.supply_id === s.id))
                       .map((s) => (
@@ -2091,86 +2116,52 @@ export default function AdminResources() {
                   </select>
                 </div>
               </div>
+            )}
 
-              {dispatchForm.supplies.length === 0 ? (
-                <div className="p-3 bg-[#0C1117] border border-[#243442] rounded-lg text-center text-xs text-slate-500">
-                  No supplies attached. Select an item above to decrement from warehouse.
-                </div>
-              ) : (
-                <div className="space-y-2 p-2 bg-[#0C1117] border border-[#243442] rounded-lg">
-                  {dispatchForm.supplies.map((item) => (
-                    <div key={item.supply_id} className="flex items-center justify-between gap-2 p-1.5 bg-slate-900 rounded border border-slate-800">
-                      <span className="text-xs text-slate-200 font-medium truncate flex-1">{item.item}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-slate-400">Qty:</span>
-                        <input
-                          type="number"
-                          min="1"
-                          max={item.max}
-                          value={item.quantity}
-                          onChange={(e) => handleDispatchSupplyQtyChange(item.supply_id, e.target.value)}
-                          className="w-16 px-1.5 py-0.5 text-xs bg-slate-800 border border-slate-700 rounded text-center text-cyan-300 font-mono"
-                        />
-                        <span className="text-xs text-slate-500 font-mono">/ {item.max}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDispatchSupply(item.supply_id)}
-                          className="p-1 text-slate-500 hover:text-rose-400"
-                        >
-                          &times;
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 10, borderTop: '1px solid var(--border-default)' }}>
               <Button type="button" variant="outline" onClick={() => setDispatchModalOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" loading={dispatching} className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold">
-                <Send className="h-4 w-4 mr-1.5" /> Confirm Dispatch
+              <Button type="submit" variant="primary" loading={dispatching}>
+                <Send size={14} style={{ marginRight: 6 }} /> Confirm Dispatch
               </Button>
             </div>
           </form>
         </Modal>
 
-        {/* ── MODAL: RELEASE RESOURCES ────────────────────────────────── */}
+        {/* ── MODAL: RELEASE CREWS ────────────────────────────────────── */}
         <Modal
           isOpen={releaseModalOpen}
           onClose={() => setReleaseModalOpen(false)}
-          title="Release Resources From Incident"
+          title="Release Crews From Issue"
         >
           <form onSubmit={handleReleaseSubmit} className="space-y-4">
-            <p className="text-xs text-slate-400">
-              Select an incident to free all assigned rescue teams and fleet vehicles back into the available reserve.
+            <p style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              Select an issue to return all assigned repair crews and fleet vehicles back to the available pool.
             </p>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Target Incident *
+              <label className="ui-label" style={{ display: 'block', marginBottom: 6 }}>
+                Target Issue *
               </label>
-              <select
+              <Select
                 value={releaseIncidentId}
                 onChange={(e) => setReleaseIncidentId(e.target.value)}
                 required
-                className="w-full bg-[#111C26] border border-[#243442] rounded-lg text-sm text-slate-200 px-3 py-2.5 focus:outline-none focus:border-cyan-500 font-mono"
               >
-                <option value="">-- Select Incident --</option>
+                <option value="">-- Select Issue --</option>
                 {incidents.map((inc) => (
                   <option key={inc.id} value={inc.id}>
                     [{inc.public_code}] {inc.address} ({inc.status})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 10, borderTop: '1px solid var(--border-default)' }}>
               <Button type="button" variant="outline" onClick={() => setReleaseModalOpen(false)}>
                 Cancel
               </Button>
               <Button type="submit" variant="primary" loading={releasing}>
-                Release Resources
+                Release Crews
               </Button>
             </div>
           </form>

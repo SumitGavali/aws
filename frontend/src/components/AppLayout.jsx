@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  ShieldAlert,
   LayoutDashboard,
   Users,
-  Package,
-  FileText,
   Home,
   Map as MapIcon,
   AlertTriangle,
@@ -13,16 +10,21 @@ import {
   LogOut,
   Menu,
   X,
-  LifeBuoy,
+  PhoneCall,
   Bell,
-  Activity,
+  FileSearch,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useBellCount } from '../hooks/useBellCount';
+import CivicPulseLogo from './CivicPulseLogo';
 import ErrorBoundary from './ui/ErrorBoundary';
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const { count: bellCount } = useBellCount();
@@ -52,12 +54,23 @@ export default function AppLayout() {
     if (p === '/citizen/requests' || p === '/citizen/my-requests') return 'My Reports';
     if (p === '/citizen/resources') return 'City Services';
     if (p === '/citizen/updates') return 'Updates';
-    if (p === '/citizen') return 'Citizen Overview';
+    if (p === '/citizen') return 'Citizen Home';
     return 'CivicPulse';
   };
 
-  // Close mobile sidebar on link navigation
   const closeMobile = () => setMobileOpen(false);
+
+  const themeToggleBtn = (
+    <button
+      type="button"
+      className="citizen-theme-btn"
+      onClick={toggleTheme}
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+    >
+      {isDark ? <Sun size={16} strokeWidth={2} /> : <Moon size={16} strokeWidth={2} />}
+    </button>
+  );
 
   // ── Citizen Layout (Streamlined Top Navigation + Hamburger < 1100px) ────
   if (isCitizen) {
@@ -65,7 +78,7 @@ export default function AppLayout() {
       <div className="citizen-app-shell">
         <header className="citizen-header" role="banner">
           <div className="citizen-header-inner">
-            {/* Left: Shield Logo Tile + Bold Title + Subtitle */}
+            {/* Left: CivicPulse Logo + Bold Title + Subtitle */}
             <div className="citizen-header-left">
               <button
                 type="button"
@@ -79,18 +92,16 @@ export default function AppLayout() {
               </button>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div className="citizen-brand-logo" aria-hidden="true">
-                  <ShieldAlert size={18} strokeWidth={2.2} />
-                </div>
+                <CivicPulseLogo size={34} />
                 <div className="citizen-brand-meta">
-                  <span className="citizen-brand-title">DisasterResponse</span>
-                  <span className="citizen-brand-sub">Civilian emergency portal</span>
+                  <span className="citizen-brand-title">CivicPulse</span>
+                  <span className="citizen-brand-sub">Citizen service portal</span>
                 </div>
               </div>
             </div>
 
-            {/* Center: Filled Pill Navigation (Desktop > 1100px) */}
-            <nav className="citizen-nav citizen-nav-desktop" aria-label="Civilian Portal Navigation">
+            {/* Center: Pill Navigation */}
+            <nav className="citizen-nav citizen-nav-desktop" aria-label="Citizen Portal Navigation">
               <NavLink
                 to="/citizen"
                 end
@@ -118,7 +129,14 @@ export default function AppLayout() {
                 className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
               >
                 <MapIcon size={15} strokeWidth={1.9} className="nav-link-icon" />
-                <span>Live map</span>
+                <span>City Map</span>
+              </NavLink>
+              <NavLink
+                to="/citizen/resources"
+                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+              >
+                <PhoneCall size={15} strokeWidth={1.9} className="nav-link-icon" />
+                <span>City Services</span>
               </NavLink>
               <NavLink
                 to="/citizen/updates"
@@ -135,15 +153,17 @@ export default function AppLayout() {
               </NavLink>
             </nav>
 
-            {/* Right: User Avatar Circle + Name/Role, Outlined Sign Out */}
+            {/* Right: Theme Toggle + User Profile + Sign Out */}
             <div className="citizen-header-right">
+              {themeToggleBtn}
+
               <div className="citizen-user-profile">
                 <div className="citizen-avatar-circle" aria-hidden="true">
                   {initials}
                 </div>
                 <div className="citizen-user-text">
                   <span className="citizen-user-name">{user?.name || 'Citizen'}</span>
-                  <span className="citizen-user-role">Citizen</span>
+                  <span className="citizen-user-role">Resident</span>
                 </div>
               </div>
 
@@ -151,7 +171,7 @@ export default function AppLayout() {
                 type="button"
                 className="citizen-signout-btn"
                 onClick={logout}
-                title="Sign out of civilian portal"
+                title="Sign out of citizen portal"
               >
                 <LogOut size={13} strokeWidth={1.9} />
                 <span>Sign out</span>
@@ -167,47 +187,57 @@ export default function AppLayout() {
                   to="/citizen"
                   end
                   className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={closeMobile}
                 >
-                  <Home size={16} strokeWidth={1.9} />
-                  <span>Home</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <Home size={16} strokeWidth={1.9} />
+                    <span>Home</span>
+                  </div>
                 </NavLink>
                 <NavLink
                   to="/citizen/requests"
                   className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={closeMobile}
                 >
-                  <ClipboardList size={16} strokeWidth={1.9} />
-                  <span>My Reports</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <ClipboardList size={16} strokeWidth={1.9} />
+                    <span>My Reports</span>
+                  </div>
                 </NavLink>
                 <NavLink
                   to="/citizen/report"
                   className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={closeMobile}
                 >
-                  <AlertTriangle size={16} strokeWidth={1.9} />
-                  <span>Report an Issue</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <AlertTriangle size={16} strokeWidth={1.9} />
+                    <span>Report an Issue</span>
+                  </div>
                 </NavLink>
                 <NavLink
                   to="/citizen/map"
                   className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={closeMobile}
                 >
-                  <MapIcon size={16} strokeWidth={1.9} />
-                  <span>Live map</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <MapIcon size={16} strokeWidth={1.9} />
+                    <span>City Map</span>
+                  </div>
                 </NavLink>
                 <NavLink
                   to="/citizen/resources"
                   className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={closeMobile}
                 >
-                  <LifeBuoy size={16} strokeWidth={1.9} />
-                  <span>City Services</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <PhoneCall size={16} strokeWidth={1.9} />
+                    <span>City Services</span>
+                  </div>
                 </NavLink>
                 <NavLink
                   to="/citizen/updates"
                   className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={closeMobile}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Bell size={16} strokeWidth={1.9} />
@@ -227,11 +257,10 @@ export default function AppLayout() {
         {mobileOpen && (
           <div
             className="citizen-drawer-backdrop"
-            onClick={() => setMobileOpen(false)}
+            onClick={closeMobile}
             aria-hidden="true"
           />
         )}
-
 
         <main className="main-content">
           <ErrorBoundary>
@@ -242,7 +271,7 @@ export default function AppLayout() {
     );
   }
 
-  // ── Admin Layout (Sidebar + Top Bar) ───────────────
+  // ── Admin Layout (Sidebar + Top Bar) ────────────────────────────────────
   return (
     <div className="app-shell">
       {/* Mobile backdrop */}
@@ -259,17 +288,15 @@ export default function AppLayout() {
       <aside className={`sidebar ${mobileOpen ? 'is-open' : ''}`}>
         <div className="sidebar-header">
           <div className="sidebar-brand">
-            <div className="brand-icon">
-              <ShieldAlert size={16} strokeWidth={2} />
-            </div>
+            <CivicPulseLogo size={28} />
             <div className="brand-meta">
-              <span>DisasterResponse</span>
-              <small>Operations control</small>
+              <span>CivicPulse</span>
+              <small>Municipal Dispatch</small>
             </div>
           </div>
         </div>
 
-        <nav className="sidebar-nav" aria-label="Operations navigation">
+        <nav className="sidebar-nav" aria-label="Municipal dispatch navigation">
           {isAdmin && (
             <>
               <NavLink
@@ -287,15 +314,7 @@ export default function AppLayout() {
                 onClick={closeMobile}
               >
                 <AlertTriangle size={16} strokeWidth={1.8} className="nav-link-icon" />
-                <span>Incident Management</span>
-              </NavLink>
-              <NavLink
-                to="/admin/map"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeMobile}
-              >
-                <MapIcon size={16} strokeWidth={1.8} className="nav-link-icon" />
-                <span>Live Map</span>
+                <span>Issues</span>
               </NavLink>
               <NavLink
                 to="/admin/resources"
@@ -306,12 +325,20 @@ export default function AppLayout() {
                 <span>Repair Crews</span>
               </NavLink>
               <NavLink
+                to="/admin/map"
+                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeMobile}
+              >
+                <MapIcon size={16} strokeWidth={1.8} className="nav-link-icon" />
+                <span>City Map</span>
+              </NavLink>
+              <NavLink
                 to="/admin/activity"
                 className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeMobile}
               >
-                <Activity size={16} strokeWidth={1.8} className="nav-link-icon" />
-                <span>Notifications & Audit Trail</span>
+                <FileSearch size={16} strokeWidth={1.8} className="nav-link-icon" />
+                <span>Audit Log</span>
               </NavLink>
             </>
           )}
@@ -322,7 +349,7 @@ export default function AppLayout() {
             <div className="user-avatar">{initials}</div>
             <div className="user-details">
               <span className="user-name">{user?.name}</span>
-              <span className="user-role-badge">{user?.role}</span>
+              <span className="user-role-badge">Dispatcher ({user?.role})</span>
             </div>
           </div>
           <button
@@ -353,6 +380,7 @@ export default function AppLayout() {
           </div>
 
           <div className="topbar-right">
+            {themeToggleBtn}
           </div>
         </header>
 

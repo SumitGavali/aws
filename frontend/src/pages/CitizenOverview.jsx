@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useToast } from '../context/ToastContext';
 import { api } from '../api';
 import CitizenHero from '../components/citizen/CitizenHero';
 import SummaryCards from '../components/citizen/SummaryCards';
@@ -13,78 +12,77 @@ import SidebarImmediateHelp from '../components/citizen/SidebarImmediateHelp';
 import IncidentDetailModal from '../components/citizen/IncidentDetailModal';
 import '../styles/citizen-dashboard.css';
 
-// Reference demo data matching the UI screenshot when no live user requests exist
+// Sample fallback reports shown when a new resident has no live submissions yet
 const DEMO_REFERENCE_REQUESTS = [
   {
     id: 1023,
-    public_code: 'DR-1023',
-    category: 'rescue',
-    address: 'Kothrud, Pune',
-    location_text: 'Kothrud, Pune',
+    public_code: 'CP-1023',
+    category: 'pothole',
+    address: 'Karve Road, Kothrud, Pune',
+    location_text: 'Karve Road, Kothrud, Pune',
     priority: 'critical',
     status: 'reported',
     reported_time: '15 min ago',
-    description: 'Citizens stranded in flooded ground-floor housing complex near Karve Road. Rescue boat assistance needed urgently.',
-    people_affected: 4,
+    description: 'Deep pothole near Karve Statue junction causing sudden braking and two-wheeler skids.',
+    people_affected: 12,
     created_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
   },
   {
     id: 1022,
-    public_code: 'DR-1022',
-    category: 'flooding',
-    address: 'Hinjawadi, Pune',
-    location_text: 'Hinjawadi, Pune',
+    public_code: 'CP-1022',
+    category: 'drain_blockage',
+    address: 'Phase 1 Flyover, Hinjawadi, Pune',
+    location_text: 'Phase 1 Flyover, Hinjawadi, Pune',
     priority: 'high',
     status: 'under_review',
     reported_time: '32 min ago',
-    description: 'Stormwater backflow under Phase 1 IT park flyover causing heavy water accumulation and stranded two-wheelers.',
-    people_affected: 2,
+    description: 'Blocked stormwater inlet grate causing curb waterlogging along the service lane.',
+    people_affected: 8,
     created_at: new Date(Date.now() - 32 * 60 * 1000).toISOString(),
   },
   {
     id: 1021,
-    public_code: 'DR-1021',
-    category: 'medical',
-    address: 'Baner, Pune',
-    location_text: 'Baner, Pune',
+    public_code: 'CP-1021',
+    category: 'streetlight',
+    address: 'Baner Main Road, Pune',
+    location_text: 'Baner Main Road, Pune',
     priority: 'medium',
     status: 'in_progress',
     reported_time: '1 hour ago',
-    description: 'Elderly citizen requiring oxygen cylinder backup and ambulance transport due to localized power outage.',
-    people_affected: 1,
+    description: 'Three consecutive LED streetlamps out near Balewadi Phata crossing.',
+    people_affected: 6,
     created_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
   },
   {
     id: 1020,
-    public_code: 'DR-1020',
-    category: 'food_water',
-    address: 'Wakad, Pune',
-    location_text: 'Wakad, Pune',
-    priority: 'medium',
+    public_code: 'CP-1020',
+    category: 'water_leak',
+    address: 'Datta Mandir Chowk, Wakad, Pune',
+    location_text: 'Datta Mandir Chowk, Wakad, Pune',
+    priority: 'high',
     status: 'resolved',
     reported_time: '3 hours ago',
-    description: 'Relief ration and packaged drinking water packets requested for displaced families at community center.',
-    people_affected: 8,
+    description: 'Leaking municipal distribution valve wasting potable water onto footpath.',
+    people_affected: 15,
     created_at: new Date(Date.now() - 180 * 60 * 1000).toISOString(),
   },
   {
     id: 1019,
-    public_code: 'DR-1019',
-    category: 'shelter',
-    address: 'Aundh, Pune',
-    location_text: 'Aundh, Pune',
+    public_code: 'CP-1019',
+    category: 'garbage',
+    address: 'ITI Road, Aundh, Pune',
+    location_text: 'ITI Road, Aundh, Pune',
     priority: 'low',
     status: 'resolved',
     reported_time: '5 hours ago',
-    description: 'Temporary night shelter bed allocation confirmed at Aundh Municipal Secondary School refuge hall.',
-    people_affected: 3,
+    description: 'Overflowing roadside waste bin cleared by sanitation crew.',
+    people_affected: 4,
     created_at: new Date(Date.now() - 300 * 60 * 1000).toISOString(),
   },
 ];
 
 export default function CitizenOverview() {
   const { user } = useAuth();
-  const toast = useToast();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -92,13 +90,11 @@ export default function CitizenOverview() {
   const [userRequests, setUserRequests] = useState([]);
   const [selectedIncident, setSelectedIncident] = useState(null);
 
-  // Load overview and requests data
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
 
-      // Fetch overview data and user's requests concurrently
       const [overviewRes, mineRes] = await Promise.allSettled([
         api.get('/citizen/overview?limit=5'),
         api.get('/incidents/mine?limit=50'),
@@ -126,11 +122,9 @@ export default function CitizenOverview() {
     loadData();
   }, [loadData]);
 
-  // Determine whether to show live user requests or reference demo data
   const hasLiveRequests = userRequests.length > 0;
   const isDemo = !hasLiveRequests;
 
-  // Calculate counts dynamically from live request data
   const counts = useMemo(() => {
     if (hasLiveRequests) {
       const total = userRequests.length;
@@ -146,16 +140,14 @@ export default function CitizenOverview() {
       return { total, underReview, inProgress, resolved };
     }
 
-    // Reference demo counts matching the screenshot
     return {
       total: 5,
-      underReview: 2,
+      underReview: 1,
       inProgress: 1,
       resolved: 2,
     };
   }, [hasLiveRequests, userRequests]);
 
-  // Recent requests list for the table (top 5)
   const displayRequests = useMemo(() => {
     if (hasLiveRequests) {
       return userRequests.slice(0, 5);
@@ -163,19 +155,17 @@ export default function CitizenOverview() {
     return DEMO_REFERENCE_REQUESTS;
   }, [hasLiveRequests, userRequests]);
 
-  // Stored announcements from backend overview or fallback
   const announcements = overviewData?.announcements || [];
 
   return (
     <main className="citizen-dashboard-container" role="main">
-      {/* Error Alert Banner */}
       {error && (
         <div
           role="alert"
           style={{
-            background: 'rgba(240, 68, 56, 0.15)',
-            border: '1px solid rgba(240, 68, 56, 0.35)',
-            color: '#FCA5A5',
+            background: 'var(--danger-bg)',
+            border: '1px solid var(--danger-border)',
+            color: 'var(--danger-text)',
             padding: '12px 16px',
             borderRadius: 8,
             marginBottom: 14,
@@ -190,8 +180,8 @@ export default function CitizenOverview() {
             onClick={loadData}
             style={{
               background: 'transparent',
-              border: '1px solid #FCA5A5',
-              color: '#FCA5A5',
+              border: '1px solid var(--danger-border)',
+              color: 'var(--danger-text)',
               borderRadius: 6,
               padding: '4px 10px',
               fontSize: 12,
@@ -203,45 +193,27 @@ export default function CitizenOverview() {
         </div>
       )}
 
-      {/* Main Two-Column Layout (72% Main / 28% Sidebar) */}
       <div className="citizen-dashboard-grid">
-        {/* Left / Main Column (72%) */}
         <div className="citizen-main-column">
-          {/* 1. Welcome Hero */}
           <CitizenHero user={user} />
-
-          {/* 2. Four Summary Cards */}
           <SummaryCards counts={counts} loading={loading} />
-
-          {/* 3. Quick Actions */}
           <QuickActions />
-
-          {/* 4. Recent Emergency Requests Table */}
           <RecentRequestsTable
             requests={displayRequests}
             loading={loading}
             isDemo={isDemo}
             onSelectIncident={(inc) => setSelectedIncident(inc)}
           />
-
-          {/* 5. Emergency Safety Information Cards */}
           <SafetyInfoCards />
         </div>
 
-        {/* Right / Sidebar Column (28%) */}
-        <aside className="citizen-sidebar-column" aria-label="Incident map and emergency information">
-          {/* 1. Live Incident Map Preview */}
+        <aside className="citizen-sidebar-column" aria-label="City map and municipal information">
           <SidebarMapPreview />
-
-          {/* 2. Important Announcements */}
           <SidebarAnnouncements announcements={announcements} />
-
-          {/* 3. Need Immediate Help? (112) */}
           <SidebarImmediateHelp />
         </aside>
       </div>
 
-      {/* Incident Detail Dialog / Modal */}
       {selectedIncident && (
         <IncidentDetailModal
           incident={selectedIncident}

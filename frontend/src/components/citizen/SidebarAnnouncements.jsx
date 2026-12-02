@@ -18,28 +18,27 @@ function formatRelativeTime(dateInput) {
 }
 
 export default function SidebarAnnouncements({ announcements = [] }) {
-  // Reference fallback announcements matching screenshot if API is loading
   const items = announcements.length > 0
     ? announcements.slice(0, 3)
     : [
         {
           id: '1',
-          title: 'Heavy rainfall expected',
-          message: 'IMD has issued an orange alert for Pune district.',
+          title: 'Pre-monsoon storm drain desilting',
+          message: 'Sanitation crews are clearing stormwater grates across Kothrud and Baner wards this week.',
           severity: 'warning',
           timeStr: '2 hours ago',
         },
         {
           id: '2',
-          title: 'Shelter capacity updated',
-          message: 'Kothrud Relief Shelter now has 50 available slots.',
+          title: 'LED streetlight upgrade — Ward 14',
+          message: 'Scheduled pole replacements on Karve Road between 11 PM and 4 AM.',
           severity: 'info',
           timeStr: '5 hours ago',
         },
         {
           id: '3',
-          title: 'System maintenance',
-          message: 'The platform will be under maintenance tomorrow from 2 AM to 4 AM.',
+          title: 'SLA tracking enabled',
+          message: 'All assigned civic reports now include live target repair countdowns.',
           severity: 'low',
           timeStr: '1 day ago',
         },
@@ -60,12 +59,12 @@ export default function SidebarAnnouncements({ announcements = [] }) {
   };
 
   return (
-    <section className="citizen-sidebar-card" aria-label="Important Announcements">
+    <section className="citizen-sidebar-card" aria-label="Municipal Service Notices">
       <div className="citizen-section-header">
         <div className="citizen-section-title-wrap">
           <span className="citizen-section-title">
-            <Volume2 size={15} strokeWidth={2.2} style={{ color: '#01AEFD' }} aria-hidden="true" />
-            Important Announcements
+            <Volume2 size={15} strokeWidth={2.2} style={{ color: 'var(--primary)' }} aria-hidden="true" />
+            Municipal Notices
           </span>
         </div>
 
@@ -101,4 +100,3 @@ export default function SidebarAnnouncements({ announcements = [] }) {
     </section>
   );
 }
-

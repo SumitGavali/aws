@@ -4,12 +4,9 @@ import {
   ArrowLeft,
   MapPin,
   Users,
-  Calendar,
   User,
   Zap,
-  Shield,
   ExternalLink,
-  CheckCircle2,
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -18,6 +15,7 @@ import {
   Button,
   Card,
   Badge,
+  SlaChip,
   Select,
   Textarea,
   Timeline,
@@ -25,6 +23,13 @@ import {
   formatRelativeTime,
   formatFullTime,
 } from '../components/ui';
+import {
+  SEVERITY_LABELS,
+  STATUS_LABELS,
+  getCategoryLabel,
+  getCategoryMeta,
+  getCrewTypeLabel,
+} from '../config/domain';
 
 export default function IncidentDetail() {
   const { id } = useParams();
@@ -51,7 +56,6 @@ export default function IncidentDetail() {
       setIncident(data);
       setNewPriority(data.priority);
 
-      // Fetch presigned photo URL if photo_key exists
       if (data.photo_key) {
         try {
           const photoData = await api.get(`/incidents/${id}/photo-url`);
@@ -68,7 +72,7 @@ export default function IncidentDetail() {
         setTeams(teamList);
       }
     } catch (err) {
-      toast.error(err.message || 'Failed to load incident details');
+      toast.error(err.message || 'Failed to load issue details');
     } finally {
       setLoading(false);
     }
@@ -83,10 +87,10 @@ export default function IncidentDetail() {
     setActionLoading(true);
     try {
       await api.patch(`/incidents/${id}/priority`, { priority: newPriority });
-      toast.success('Incident priority updated');
+      toast.success('Issue severity updated');
       await loadIncident();
     } catch (err) {
-      toast.error(err.message || 'Failed to update priority');
+      toast.error(err.message || 'Failed to update severity');
     } finally {
       setActionLoading(false);
     }
@@ -97,11 +101,11 @@ export default function IncidentDetail() {
     setActionLoading(true);
     try {
       await api.post(`/incidents/${id}/assign`, { team_id: Number(selectedTeam) });
-      toast.success('Response team assigned successfully');
+      toast.success('Repair crew dispatched successfully');
       setSelectedTeam('');
       await loadIncident();
     } catch (err) {
-      toast.error(err.message || 'Failed to assign team');
+      toast.error(err.message || 'Failed to dispatch crew');
     } finally {
       setActionLoading(false);
     }
@@ -115,7 +119,7 @@ export default function IncidentDetail() {
         status: newStatus,
         note: statusNote.trim() || null,
       });
-      toast.success('Incident status updated');
+      toast.success('Issue status updated');
       setNewStatus('');
       setStatusNote('');
       await loadIncident();
@@ -148,7 +152,7 @@ export default function IncidentDetail() {
     return (
       <Card padding="lg" style={{ textAlign: 'center' }}>
         <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>
-          Incident #{id} could not be found.
+          Issue #{id} could not be found.
         </p>
         <Button variant="secondary" onClick={() => navigate('/admin')}>
           Return to dashboard
@@ -159,14 +163,15 @@ export default function IncidentDetail() {
 
   const score = incident.triage_score != null ? Math.min(100, Math.max(0, incident.triage_score)) : 0;
   let meterColor = 'var(--text-tertiary)';
-  if (score >= 80) meterColor = 'var(--danger-solid)';
-  else if (score >= 60) meterColor = '#f97316';
-  else if (score >= 40) meterColor = '#f59e0b';
-  else if (score > 0) meterColor = '#10b981';
+  if (score >= 80) meterColor = 'var(--color-critical)';
+  else if (score >= 60) meterColor = 'var(--color-high)';
+  else if (score >= 40) meterColor = 'var(--color-medium)';
+  else if (score > 0) meterColor = 'var(--color-success)';
+
+  const catMeta = getCategoryMeta(incident.category);
 
   return (
     <div>
-      {/* Top Bar with Back Button and Quick Badges */}
       <div
         style={{
           display: 'flex',
@@ -177,7 +182,7 @@ export default function IncidentDetail() {
           gap: 12,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <Button
             variant="ghost"
             size="sm"
@@ -187,10 +192,11 @@ export default function IncidentDetail() {
             Back
           </Button>
           <h1 className="ui-page-title" style={{ fontSize: '18px' }}>
-            Incident #{incident.id}
+            Issue {incident.public_code || `#${incident.id}`}
           </h1>
-          <Badge variant="priority" value={incident.priority} />
-          <Badge variant="status" value={incident.status} />
+          <Badge variant="priority" value={incident.priority} label={incident.priority_label} />
+          <Badge variant="status" value={incident.status} label={incident.status_label} />
+          <SlaChip incident={incident} size="md" />
         </div>
 
         <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
@@ -198,11 +204,8 @@ export default function IncidentDetail() {
         </div>
       </div>
 
-      {/* Two-Column Layout */}
       <div className="incident-detail-grid">
-        {/* Left Column: Description, Media, Metadata, Timeline */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {/* Main Incident Card */}
           <Card padding="md">
             <div style={{ marginBottom: 16 }}>
               <span
@@ -219,13 +222,16 @@ export default function IncidentDetail() {
               <div
                 style={{
                   fontSize: '15px',
-                  fontWeight: 500,
-                  textTransform: 'capitalize',
+                  fontWeight: 600,
                   color: 'var(--text-primary)',
                   marginTop: 2,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
                 }}
               >
-                {incident.category.replace('_', ' ')}
+                <span>{catMeta.icon}</span>
+                <span>{getCategoryLabel(incident.category, incident.category_label)}</span>
               </div>
             </div>
 
@@ -264,21 +270,14 @@ export default function IncidentDetail() {
               }}
             >
               <div>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    textTransform: 'uppercase',
-                  }}
-                >
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
                   Location
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: '13px' }}>
                   <MapPin size={14} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
-                  <span>{incident.location_text}</span>
+                  <span>{incident.location_text || incident.address}</span>
                 </div>
-                {incident.latitude && incident.longitude && (
+                {incident.latitude != null && incident.longitude != null && (
                   <div style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginTop: 2, marginLeft: 20 }}>
                     GPS: {incident.latitude}, {incident.longitude}
                   </div>
@@ -286,54 +285,32 @@ export default function IncidentDetail() {
               </div>
 
               <div>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  People affected
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                  Residents impacted
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: '13px' }}>
                   <Users size={14} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
-                  <span>{incident.people_affected} persons reported</span>
+                  <span>{incident.people_affected} residents impacted</span>
                 </div>
               </div>
 
               {incident.reporter && (
                 <div>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: 'var(--text-secondary)',
-                      textTransform: 'uppercase',
-                    }}
-                  >
+                  <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
                     Reported by
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: '13px' }}>
                     <User size={14} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
-                    <span>{incident.reporter.name}</span>
+                    <span>{incident.reporter.name || incident.reporter.full_name}</span>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Attached Photo */}
             {photoUrl && (
               <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--border-default)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: 'var(--text-secondary)',
-                      textTransform: 'uppercase',
-                    }}
-                  >
+                  <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
                     Attached scene photo
                   </span>
                   <a
@@ -348,7 +325,7 @@ export default function IncidentDetail() {
                 </div>
                 <img
                   src={photoUrl}
-                  alt={`Incident #${incident.id} Scene`}
+                  alt={`Issue #${incident.id} Photo`}
                   style={{
                     maxHeight: 260,
                     maxWidth: '100%',
@@ -361,40 +338,30 @@ export default function IncidentDetail() {
             )}
           </Card>
 
-          {/* Status Timeline Card */}
           <Card
             title="Status transition history"
-            subtitle="Immutable operational event log for this incident"
+            subtitle="Immutable dispatch & repair log for this issue"
             padding="md"
           >
             <Timeline items={incident.status_history || []} />
           </Card>
         </div>
 
-        {/* Right Column: Sticky Action Panel, Auto-Triage Assessment, Team Dispatch */}
         <div className="detail-actions-panel">
-          {/* Auto-Triage Assessment */}
           {incident.auto_triaged_at && (
             <Card padding="md">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Zap size={15} style={{ color: 'var(--accent)' }} />
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Auto-triage evaluation
+                    Suggested severity assessment
                   </span>
                 </div>
-                <span
-                  style={{
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    color: meterColor,
-                  }}
-                >
+                <span style={{ fontSize: '12px', fontWeight: 600, color: meterColor }}>
                   Score: {incident.triage_score ?? 'n/a'}/100
                 </span>
               </div>
 
-              {/* Meter */}
               <div className="triage-score-bar-bg">
                 <div
                   className="triage-score-bar-fill"
@@ -406,7 +373,7 @@ export default function IncidentDetail() {
               </div>
 
               <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5, marginTop: 8 }}>
-                {incident.triage_reason || 'Evaluated based on emergency category, population count, and severity indicators.'}
+                {incident.triage_reason || 'Evaluated based on issue category, residents impacted, and urgency signals.'}
               </p>
 
               <div style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginTop: 8 }}>
@@ -415,9 +382,8 @@ export default function IncidentDetail() {
             </Card>
           )}
 
-          {/* Priority Adjustment */}
           {isAdmin && (
-            <Card title="Incident priority" padding="md">
+            <Card title="Issue severity" padding="md">
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
                 <div style={{ flex: 1 }}>
                   <Select
@@ -425,10 +391,10 @@ export default function IncidentDetail() {
                     value={newPriority}
                     onChange={(e) => setNewPriority(e.target.value)}
                     options={[
-                      { value: 'low', label: 'Low priority' },
-                      { value: 'medium', label: 'Medium priority' },
-                      { value: 'high', label: 'High priority' },
-                      { value: 'critical', label: 'Critical priority' },
+                      { value: 'low', label: `${SEVERITY_LABELS.low} severity` },
+                      { value: 'medium', label: `${SEVERITY_LABELS.medium} severity` },
+                      { value: 'high', label: `${SEVERITY_LABELS.high} severity` },
+                      { value: 'critical', label: `${SEVERITY_LABELS.critical} severity` },
                     ]}
                   />
                 </div>
@@ -444,21 +410,20 @@ export default function IncidentDetail() {
             </Card>
           )}
 
-          {/* Assign Rescue Team */}
           {isAdmin && incident.status !== 'resolved' && (
-            <Card title="Assign response team" padding="md">
+            <Card title="Assign repair crew" padding="md">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <Select
                   id="assign-team"
                   value={selectedTeam}
                   onChange={(e) => setSelectedTeam(e.target.value)}
                 >
-                  <option value="">Select an available team...</option>
+                  <option value="">Select an available crew...</option>
                   {teams
                     .filter((t) => t.is_available)
                     .map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.name} ({t.type})
+                        {t.name} ({getCrewTypeLabel(t.type)}{t.ward ? ` · ${t.ward}` : ''})
                       </option>
                     ))}
                 </Select>
@@ -469,13 +434,12 @@ export default function IncidentDetail() {
                   disabled={actionLoading || !selectedTeam}
                   style={{ width: '100%' }}
                 >
-                  Assign team
+                  Dispatch crew
                 </Button>
               </div>
             </Card>
           )}
 
-          {/* Update Status */}
           {isAdmin && incident.status !== 'resolved' && (
             <Card title="Update status" padding="md">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -485,14 +449,14 @@ export default function IncidentDetail() {
                   onChange={(e) => setNewStatus(e.target.value)}
                 >
                   <option value="">Choose new status...</option>
-                  <option value="assigned">Assigned</option>
-                  <option value="in_progress">In progress</option>
-                  <option value="resolved">Resolved</option>
+                  <option value="assigned">{STATUS_LABELS.assigned}</option>
+                  <option value="in_progress">{STATUS_LABELS.in_progress}</option>
+                  <option value="resolved">{STATUS_LABELS.resolved}</option>
                 </Select>
 
                 <Textarea
                   id="status-note"
-                  placeholder="Optional operational note (e.g. team dispatched, arrival confirmed)..."
+                  placeholder="Optional dispatch note (e.g. pothole patched, streetlight lamp replaced)..."
                   value={statusNote}
                   onChange={(e) => setStatusNote(e.target.value)}
                   rows={2}
@@ -511,9 +475,8 @@ export default function IncidentDetail() {
             </Card>
           )}
 
-          {/* Currently Assigned Teams */}
           {incident.assignments?.length > 0 && (
-            <Card title="Assigned teams" padding="md">
+            <Card title="Assigned repair crews" padding="md">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {incident.assignments.map((a) => {
                   const teamObj = teams.find((t) => t.id === a.team_id);
@@ -529,13 +492,13 @@ export default function IncidentDetail() {
                       }}
                     >
                       <div style={{ fontWeight: 600 }}>
-                        {teamObj ? teamObj.name : `Team #${a.team_id}`}
+                        {teamObj ? teamObj.name : `Crew #${a.team_id}`}
                       </div>
                       <div style={{ color: 'var(--text-secondary)', marginTop: 2 }}>
                         {teamObj?.type && (
-                          <span style={{ textTransform: 'capitalize' }}>{teamObj.type} • </span>
+                          <span>{getCrewTypeLabel(teamObj.type)} • </span>
                         )}
-                        Assigned {formatRelativeTime(a.assigned_at)}
+                        Dispatched {formatRelativeTime(a.assigned_at)}
                       </div>
                     </div>
                   );

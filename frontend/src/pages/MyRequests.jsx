@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -14,21 +14,17 @@ import {
   ExternalLink,
   ChevronLeft,
   ChevronRight,
-  Shield,
-  LifeBuoy,
-  HeartPulse,
-  Utensils,
-  Home,
-  HelpCircle,
+  ShieldCheck,
   Image as ImageIcon,
-  CheckCircle2,
   Users,
+  CheckCircle2,
 } from 'lucide-react';
 import { api } from '../api';
 import { useToast } from '../context/ToastContext';
 import {
   Table,
   Badge,
+  SlaChip,
   Card,
   Button,
   Input,
@@ -42,44 +38,77 @@ import {
   formatRelativeTime,
   formatFullTime,
 } from '../components/ui';
+import {
+  CATEGORY_LIST,
+  STATUS_LABELS,
+  STATUS_TIMELINE_ORDER,
+  getCategoryMeta,
+  getCategoryLabel,
+  getStatusLabel,
+} from '../config/domain';
 
-// ── Constants ──────────────────────────────────────────────────────────────────
-export const POLL_INTERVAL_MS = 30000; // 30 seconds update polling interval
+export const POLL_INTERVAL_MS = 30000;
 
 const CATEGORIES = [
   { value: '', label: 'All Categories' },
-  { value: 'rescue', label: 'Rescue' },
-  { value: 'medical', label: 'Medical' },
-  { value: 'food_water', label: 'Food & Water' },
-  { value: 'shelter', label: 'Shelter' },
-  { value: 'other', label: 'Other' },
+  ...CATEGORY_LIST.map((c) => ({ value: c.key, label: c.label })),
 ];
 
 const STATUSES = [
   { value: '', label: 'All Statuses' },
-  { value: 'reported', label: 'Reported' },
-  { value: 'under_review', label: 'Under review' },
-  { value: 'assigned', label: 'Assigned' },
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'resolved', label: 'Resolved' },
-  { value: 'cancelled', label: 'Cancelled' },
+  ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
 ];
 
-const CATEGORY_ICONS = {
-  rescue: LifeBuoy,
-  medical: HeartPulse,
-  food_water: Utensils,
-  shelter: Home,
-  other: HelpCircle,
-};
+function StatusProgressBar({ status }) {
+  const s = (status || 'reported').toLowerCase();
+  if (s === 'cancelled') {
+    return (
+      <div style={{ fontSize: 12, color: 'var(--text-muted)', padding: '8px 12px', background: 'var(--bg-surface-subdued)', borderRadius: 8 }}>
+        This report was cancelled.
+      </div>
+    );
+  }
+  const activeIdx = Math.max(0, STATUS_TIMELINE_ORDER.indexOf(s));
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${STATUS_TIMELINE_ORDER.length}, 1fr)`, gap: 8 }}>
+      {STATUS_TIMELINE_ORDER.map((step, idx) => {
+        const done = idx <= activeIdx;
+        const current = idx === activeIdx;
+        return (
+          <div key={step} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div
+              style={{
+                height: 6,
+                borderRadius: 999,
+                background: done ? 'var(--primary)' : 'var(--border)',
+                opacity: done ? (current ? 1 : 0.7) : 0.5,
+              }}
+            />
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: current ? 700 : 500,
+                color: current ? 'var(--primary)' : done ? 'var(--text-primary)' : 'var(--text-muted)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              {done && <CheckCircle2 size={11} aria-hidden="true" />}
+              <span>{getStatusLabel(step)}</span>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function MyRequests() {
   const navigate = useNavigate();
   const toast = useToast();
-
   const [searchParams] = useSearchParams();
 
-  // ── Query & Filter State ─────────────────────────────────────────────────────
   const [page, setPage] = useState(1);
   const [limit] = useState(10);
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || '');
@@ -87,7 +116,6 @@ export default function MyRequests() {
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // ── Data & Loading State ─────────────────────────────────────────────────────
   const [incidents, setIncidents] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -95,7 +123,6 @@ export default function MyRequests() {
   const [error, setError] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // ── Drawer & Detail State ────────────────────────────────────────────────────
   const [selectedId, setSelectedId] = useState(() => {
     const pId = searchParams.get('id');
     return pId ? Number(pId) : null;
@@ -112,17 +139,16 @@ export default function MyRequests() {
       setSelectedId(Number(pId));
     }
   }, [searchParams]);
+
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  // ── Action State (Note & Cancel) ─────────────────────────────────────────────
   const [noteText, setNoteText] = useState('');
   const [noteSubmitting, setNoteSubmitting] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
 
-  // ── Search Debounce ──────────────────────────────────────────────────────────
   useEffect(() => {
     const timer = setTimeout(() => {
       setSearchQuery(searchInput.trim());
@@ -131,7 +157,6 @@ export default function MyRequests() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  // ── Fetch Incidents List ─────────────────────────────────────────────────────
   const fetchIncidents = useCallback(
     async (silent = false) => {
       if (!silent) setLoading(true);
@@ -159,7 +184,7 @@ export default function MyRequests() {
         }
       } catch (err) {
         if (!silent) {
-          setError(err.message || 'Unable to load your emergency requests.');
+          setError(err.message || 'Unable to load your submitted issue reports.');
         }
       } finally {
         setLoading(false);
@@ -169,7 +194,6 @@ export default function MyRequests() {
     [page, limit, statusFilter, categoryFilter, searchQuery]
   );
 
-  // ── Fetch Single Incident Detail ─────────────────────────────────────────────
   const fetchDetail = useCallback(
     async (id, silent = false) => {
       if (!id) return;
@@ -180,7 +204,7 @@ export default function MyRequests() {
         setDetail(data);
       } catch (err) {
         if (!silent) {
-          toast.error(err.message || 'Failed to load incident detail.');
+          toast.error(err.message || 'Failed to load issue details.');
           setSelectedId(null);
         }
       } finally {
@@ -190,12 +214,10 @@ export default function MyRequests() {
     [toast]
   );
 
-  // Initial and reactive load
   useEffect(() => {
     fetchIncidents(false);
   }, [fetchIncidents]);
 
-  // Load detail when selectedId changes
   useEffect(() => {
     if (selectedId) {
       fetchDetail(selectedId, false);
@@ -205,7 +227,6 @@ export default function MyRequests() {
     }
   }, [selectedId, fetchDetail]);
 
-  // ── 30-Second Polling Timer ──────────────────────────────────────────────────
   useEffect(() => {
     const interval = setInterval(() => {
       fetchIncidents(true);
@@ -217,7 +238,6 @@ export default function MyRequests() {
     return () => clearInterval(interval);
   }, [fetchIncidents, selectedId, fetchDetail]);
 
-  // ── Handlers: Citizen Note ───────────────────────────────────────────────────
   const handleAddNote = async (e) => {
     e.preventDefault();
     if (!noteText.trim() || !selectedId) return;
@@ -225,7 +245,7 @@ export default function MyRequests() {
     setNoteSubmitting(true);
     try {
       await api.post(`/incidents/${selectedId}/note`, { note: noteText.trim() });
-      toast.success('Operational note added successfully');
+      toast.success('Update note added to your report');
       setNoteText('');
       await fetchDetail(selectedId, true);
       fetchIncidents(true);
@@ -236,7 +256,6 @@ export default function MyRequests() {
     }
   };
 
-  // ── Handlers: Citizen Cancellation ───────────────────────────────────────────
   const handleCancelIncident = async () => {
     if (!selectedId) return;
 
@@ -245,19 +264,18 @@ export default function MyRequests() {
       await api.post(`/incidents/${selectedId}/cancel`, {
         reason: cancelReason.trim() || undefined,
       });
-      toast.success('Emergency request has been cancelled.');
+      toast.success('Issue report has been cancelled.');
       setCancelModalOpen(false);
       setCancelReason('');
       await fetchDetail(selectedId, true);
       fetchIncidents(true);
     } catch (err) {
-      toast.error(err.message || 'Failed to cancel incident.');
+      toast.error(err.message || 'Failed to cancel report.');
     } finally {
       setCancelSubmitting(false);
     }
   };
 
-  // Has active filters
   const hasActiveFilters = Boolean(statusFilter || categoryFilter || searchQuery);
 
   const resetFilters = () => {
@@ -270,7 +288,6 @@ export default function MyRequests() {
 
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto', paddingBottom: 48 }}>
-      {/* ── Page Header ───────────────────────────────────────────────────────── */}
       <div
         style={{
           display: 'flex',
@@ -283,7 +300,7 @@ export default function MyRequests() {
       >
         <div>
           <h1 className="ui-page-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            My emergency requests
+            My Reports
             {isRefreshing && (
               <span
                 className="ui-spinner"
@@ -293,8 +310,7 @@ export default function MyRequests() {
             )}
           </h1>
           <p className="ui-page-desc">
-            Monitor real-time response dispatch, status progression, and team assignments for your
-            reported emergencies.
+            Follow status timelines, repair crew assignments, and SLA targets for your reported civic issues.
           </p>
         </div>
 
@@ -304,7 +320,7 @@ export default function MyRequests() {
             size="md"
             icon={RotateCcw}
             onClick={() => fetchIncidents(false)}
-            title="Refresh requests"
+            title="Refresh reports"
           >
             Refresh
           </Button>
@@ -314,12 +330,11 @@ export default function MyRequests() {
             icon={Plus}
             onClick={() => navigate('/citizen/report')}
           >
-            Report emergency
+            Report an Issue
           </Button>
         </div>
       </div>
 
-      {/* ── Filters & Search Bar ─────────────────────────────────────────────── */}
       <Card style={{ marginBottom: 20 }}>
         <div
           style={{
@@ -329,11 +344,10 @@ export default function MyRequests() {
             alignItems: 'center',
           }}
         >
-          {/* Search by ID / Public Code */}
           <div style={{ position: 'relative' }}>
             <Input
               id="search-incident-id"
-              placeholder="Search by ID (e.g. 42 or DR-1024)..."
+              placeholder="Search by ID (e.g. 42 or CP-1024)..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               style={{ paddingLeft: 34 }}
@@ -371,7 +385,6 @@ export default function MyRequests() {
             )}
           </div>
 
-          {/* Status Filter */}
           <Select
             id="filter-status"
             value={statusFilter}
@@ -382,7 +395,6 @@ export default function MyRequests() {
             options={STATUSES}
           />
 
-          {/* Category Filter */}
           <Select
             id="filter-category"
             value={categoryFilter}
@@ -393,7 +405,6 @@ export default function MyRequests() {
             options={CATEGORIES}
           />
 
-          {/* Reset Filters Action */}
           {hasActiveFilters && (
             <Button
               variant="ghost"
@@ -407,7 +418,6 @@ export default function MyRequests() {
           )}
         </div>
 
-        {/* ── Quick Filter Chips ── */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-default)', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
             Quick Status:
@@ -441,7 +451,6 @@ export default function MyRequests() {
         </div>
       </Card>
 
-      {/* ── Error State ──────────────────────────────────────────────────────── */}
       {error && (
         <Card style={{ marginBottom: 20, borderColor: 'var(--danger-border)', background: 'var(--danger-bg)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
@@ -449,7 +458,7 @@ export default function MyRequests() {
               <AlertTriangle size={20} style={{ color: 'var(--danger-text)', flexShrink: 0 }} />
               <div>
                 <div style={{ fontWeight: 600, color: 'var(--danger-text)', fontSize: 14 }}>
-                  Unable to fetch requests
+                  Unable to fetch reports
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--danger-text)', opacity: 0.9 }}>{error}</div>
               </div>
@@ -461,17 +470,16 @@ export default function MyRequests() {
         </Card>
       )}
 
-      {/* ── Table / Skeleton / Empty State ───────────────────────────────────── */}
       {loading ? (
         <Card padding="none">
           <Table>
             <thead>
               <tr>
-                <th style={{ width: 110 }}>Incident ID</th>
-                <th style={{ width: 130 }}>Category</th>
+                <th style={{ width: 110 }}>Report ID</th>
+                <th style={{ width: 160 }}>Category</th>
                 <th>Location</th>
-                <th style={{ width: 140 }}>Priority</th>
-                <th style={{ width: 130 }}>Status</th>
+                <th style={{ width: 130 }}>Severity</th>
+                <th style={{ width: 160 }}>Status</th>
                 <th style={{ width: 130 }}>Reported</th>
                 <th style={{ width: 40 }}></th>
               </tr>
@@ -488,18 +496,19 @@ export default function MyRequests() {
       ) : incidents.length === 0 ? (
         hasActiveFilters ? (
           <EmptyState
+            illustration="data"
             icon={Filter}
-            title="No matching emergency requests"
-            description="No requests match your selected status, category, or search filters. Try adjusting your search criteria."
+            title="No matching issue reports"
+            description="No reports match your selected status, category, or search filters. Try adjusting your search criteria."
             actionLabel="Clear all filters"
             onAction={resetFilters}
           />
         ) : (
           <EmptyState
-            icon={LifeBuoy}
-            title="You haven't reported anything yet"
-            description="When you report an emergency, it will appear here so you can track response teams and status updates."
-            actionLabel="Report emergency"
+            illustration="issues"
+            title="You haven't reported an issue yet"
+            description="When you report a pothole, streetlight outage, or water leak, you can track its repair timeline here."
+            actionLabel="Report an Issue"
             onAction={() => navigate('/citizen/report')}
           />
         )
@@ -508,11 +517,11 @@ export default function MyRequests() {
           <Table stickyHeader>
             <thead>
               <tr>
-                <th style={{ width: 110 }}>Incident ID</th>
-                <th style={{ width: 130 }}>Category</th>
+                <th style={{ width: 110 }}>Report ID</th>
+                <th style={{ width: 170 }}>Category</th>
                 <th>Location</th>
-                <th style={{ width: 150 }}>Priority</th>
-                <th style={{ width: 140 }}>Status</th>
+                <th style={{ width: 130 }}>Severity</th>
+                <th style={{ width: 180 }}>Status &amp; SLA</th>
                 <th style={{ width: 130 }}>Reported</th>
                 <th style={{ width: 40 }} aria-label="Action"></th>
               </tr>
@@ -520,8 +529,8 @@ export default function MyRequests() {
             <tbody>
               {incidents.map((inc) => {
                 const isSelected = selectedId === inc.id;
-                const CatIcon = CATEGORY_ICONS[inc.category] || HelpCircle;
-                const isPending = (inc.priority || '').toLowerCase() === 'pending';
+                const catMeta = getCategoryMeta(inc.category);
+                const CatIcon = catMeta.iconComponent;
 
                 return (
                   <tr
@@ -533,10 +542,9 @@ export default function MyRequests() {
                       cursor: 'pointer',
                     }}
                   >
-                    {/* Column 1: Incident ID */}
                     <td>
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
                           {inc.public_code || `#${inc.id}`}
                         </span>
                         {inc.public_code && (
@@ -547,17 +555,15 @@ export default function MyRequests() {
                       </div>
                     </td>
 
-                    {/* Column 2: Category */}
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <CatIcon size={14} style={{ color: 'var(--text-secondary)' }} />
-                        <span style={{ textTransform: 'capitalize', fontSize: 13, fontWeight: 500 }}>
-                          {(inc.category || '').replace('_', ' ')}
+                        <CatIcon size={14} style={{ color: catMeta.color }} />
+                        <span style={{ fontSize: 13, fontWeight: 500 }}>
+                          {getCategoryLabel(inc.category, inc.category_label)}
                         </span>
                       </div>
                     </td>
 
-                    {/* Column 3: Location */}
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                         <MapPin size={13} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
@@ -576,23 +582,17 @@ export default function MyRequests() {
                       </div>
                     </td>
 
-                    {/* Column 4: Priority (show "Pending review" when pending) */}
                     <td>
-                      {isPending ? (
-                        <Badge variant="priority" value="pending" size="sm">
-                          Pending review
-                        </Badge>
-                      ) : (
-                        <Badge variant="priority" value={inc.priority} size="sm" />
-                      )}
+                      <Badge variant="priority" value={inc.priority} label={inc.priority_label} size="sm" />
                     </td>
 
-                    {/* Column 5: Status Badge (text + color) */}
                     <td>
-                      <Badge variant="status" value={inc.status} size="sm" />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <Badge variant="status" value={inc.status} label={inc.status_label} size="sm" />
+                        <SlaChip incident={inc} size="sm" />
+                      </div>
                     </td>
 
-                    {/* Column 6: Time Since Reported */}
                     <td>
                       <span
                         title={formatFullTime(inc.created_at)}
@@ -603,7 +603,6 @@ export default function MyRequests() {
                       </span>
                     </td>
 
-                    {/* Column 7: Arrow indicator */}
                     <td style={{ textAlign: 'right' }}>
                       <ChevronRight
                         size={15}
@@ -620,7 +619,6 @@ export default function MyRequests() {
             </tbody>
           </Table>
 
-          {/* ── Pagination Footer ──────────────────────────────────────────────── */}
           <div
             style={{
               display: 'flex',
@@ -636,7 +634,7 @@ export default function MyRequests() {
           >
             <div>
               Showing {totalCount > 0 ? (page - 1) * limit + 1 : 0}–
-              {Math.min(page * limit, totalCount)} of {totalCount} emergency requests
+              {Math.min(page * limit, totalCount)} of {totalCount} reports
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -666,16 +664,16 @@ export default function MyRequests() {
         </Card>
       )}
 
-      {/* ── Slide-Over / Expand Detail Drawer ───────────────────────────────── */}
       {selectedId && (
         <div style={{ marginTop: 24 }}>
           <Card
             title={
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 16, fontWeight: 700 }}>
-                  Incident {detail?.public_code || `#${selectedId}`}
+                  Report {detail?.public_code || `#${selectedId}`}
                 </span>
-                {detail && <Badge variant="status" value={detail.status} />}
+                {detail && <Badge variant="status" value={detail.status} label={detail.status_label} />}
+                {detail && <SlaChip incident={detail} size="sm" />}
                 {detail && (
                   <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                     Tracking: <code>{detail.tracking_code}</code>
@@ -692,11 +690,17 @@ export default function MyRequests() {
             {detailLoading || !detail ? (
               <div style={{ padding: '24px 0', display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text-secondary)' }}>
                 <span className="ui-spinner" style={{ width: 16, height: 16 }} />
-                Loading incident operational details...
+                Loading report details...
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 24 }}>
-                {/* ── Section A: Key Operational Metrics ──────────────────────── */}
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 8 }}>
+                    Repair Progress Timeline
+                  </div>
+                  <StatusProgressBar status={detail.status} />
+                </div>
+
                 <div
                   style={{
                     display: 'grid',
@@ -708,54 +712,40 @@ export default function MyRequests() {
                     border: '1px solid var(--border-default)',
                   }}
                 >
-                  {/* Read-only priority view */}
                   <div>
                     <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>
-                      Triage Priority (Read-only)
+                      Triage Severity
                     </div>
-                    {detail.priority === 'pending' ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        <Badge variant="priority" value="pending" size="md">
-                          Pending review
-                        </Badge>
-                        <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
-                          Automated queue triage in progress
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <Badge variant="priority" value={detail.priority} label={detail.priority_label} size="md" />
+                      {detail.triage_score != null && (
+                        <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                          Score: {detail.triage_score}
                         </span>
-                      </div>
-                    ) : (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Badge variant="priority" value={detail.priority} size="md" />
-                        {detail.triage_score && (
-                          <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                            Score: {detail.triage_score}
-                          </span>
-                        )}
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
 
-                  {/* Category & People affected */}
                   <div>
                     <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>
-                      Emergency Category
+                      Issue Category
                     </div>
-                    <div style={{ fontSize: 14, fontWeight: 600, textTransform: 'capitalize', color: 'var(--text-primary)' }}>
-                      {detail.category.replace('_', ' ')}
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {getCategoryMeta(detail.category).icon} {getCategoryLabel(detail.category, detail.category_label)}
                     </div>
                     <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {detail.people_affected} person(s) affected
+                      {detail.people_affected} resident(s) impacted
                     </span>
                   </div>
 
-                  {/* Location & GPS */}
                   <div>
                     <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>
-                      Location & Coordinates
+                      Location &amp; Coordinates
                     </div>
                     <div style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 500 }}>
                       {detail.location_text || detail.address}
                     </div>
-                    {detail.latitude && detail.longitude && (
+                    {detail.latitude != null && detail.longitude != null && (
                       <a
                         href={`https://www.google.com/maps?q=${detail.latitude},${detail.longitude}`}
                         target="_blank"
@@ -767,7 +757,6 @@ export default function MyRequests() {
                     )}
                   </div>
 
-                  {/* Report Timestamp */}
                   <div>
                     <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>
                       Reported At
@@ -781,10 +770,9 @@ export default function MyRequests() {
                   </div>
                 </div>
 
-                {/* ── Section B: Full Description ─────────────────────────────── */}
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 6 }}>
-                    Full Situation Description
+                    Issue Description
                   </div>
                   <div
                     style={{
@@ -802,29 +790,22 @@ export default function MyRequests() {
                   </div>
                 </div>
 
-                {/* Section C: Attached Photo */}
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <ImageIcon size={14} /> Attached Incident Scene Photo
+                    <ImageIcon size={14} /> Attached Photo
                   </div>
                   <IncidentImage
                     incident={detail}
                     isOwn={true}
                     height={180}
                     roundedCorners="all"
-                    alt={`Attached scene photo for ${detail.public_code || detail.id}`}
+                    alt={`Attached photo for ${detail.public_code || detail.id}`}
                   />
-                  {detail.photo_key && (
-                    <span style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 6, display: 'block' }}>
-                      Secured storage key: <code>{detail.photo_key}</code> (viewable by owner & dispatch only)
-                    </span>
-                  )}
                 </div>
 
-                {/* ── Section D: Assigned Response Team ────────────────────────── */}
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Users size={14} /> Dispatched Response Team
+                    <Users size={14} /> Assigned Repair Crew
                   </div>
                   {detail.assignments && detail.assignments.length > 0 ? (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
@@ -841,10 +822,10 @@ export default function MyRequests() {
                             gap: 10,
                           }}
                         >
-                          <Shield size={18} style={{ color: 'var(--accent)' }} />
+                          <ShieldCheck size={18} style={{ color: 'var(--accent)' }} />
                           <div>
                             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
-                              {a.team_name || detail.assigned_team_name || `Team #${a.team_id}`}
+                              {a.team_name || detail.assigned_team_name || `Crew #${a.team_id}`}
                             </div>
                             <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                               Dispatched {formatRelativeTime(a.assigned_at)}
@@ -864,20 +845,18 @@ export default function MyRequests() {
                         color: 'var(--text-secondary)',
                       }}
                     >
-                      No response team assigned yet. Incident is queued in the operational triage backlog.
+                      No repair crew assigned yet. Your report is in the municipal triage queue.
                     </div>
                   )}
                 </div>
 
-                {/* ── Section E: Status History Timeline ──────────────────────── */}
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 12 }}>
-                    Status & Transition History
+                    Status Transition Timeline
                   </div>
                   <Timeline items={detail.status_history || []} />
                 </div>
 
-                {/* ── Section F: Citizen Action Section (Cancel & Note) ────────── */}
                 <div
                   style={{
                     padding: 18,
@@ -887,22 +866,21 @@ export default function MyRequests() {
                   }}
                 >
                   <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: 'var(--text-primary)' }}>
-                    Citizen Operational Actions
+                    Report Actions
                   </div>
 
                   {detail.status === 'reported' ? (
                     <div>
                       <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 14 }}>
-                        Your report is currently in <strong>reported</strong> status. You can provide additional
-                        on-scene updates or cancel this request if emergency assistance is no longer needed.
+                        Your report is currently in <strong>{getStatusLabel(detail.status)}</strong> status. You can add
+                        clarifying details or withdraw the report if the issue has already been resolved.
                       </p>
 
-                      {/* Add note form */}
                       <form onSubmit={handleAddNote} style={{ marginBottom: 16 }}>
                         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                           <Textarea
                             id="citizen-note-input"
-                            placeholder="Add critical update (e.g. water level rising, family moved upstairs)..."
+                            placeholder="Add an update (e.g. pole number, landmark detail, gate access)..."
                             rows={2}
                             value={noteText}
                             onChange={(e) => setNoteText(e.target.value)}
@@ -919,19 +897,15 @@ export default function MyRequests() {
                             {noteSubmitting ? 'Posting…' : 'Add note'}
                           </Button>
                         </div>
-                        <span style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 4, display: 'block' }}>
-                          Notes appear immediately in the status timeline for dispatchers and response teams.
-                        </span>
                       </form>
 
-                      {/* Cancel request button */}
-                      <div style={{ borderTop: '1px solid var(--border-default)', paddingTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ borderTop: '1px solid var(--border-default)', paddingTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                         <div>
                           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
-                            Cancel emergency request
+                            Withdraw report
                           </div>
                           <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                            Withdraw this report if help is no longer required or reported by mistake.
+                            Cancel this report if submitted by mistake or already cleared.
                           </div>
                         </div>
                         <Button
@@ -941,17 +915,16 @@ export default function MyRequests() {
                           icon={Ban}
                           onClick={() => setCancelModalOpen(true)}
                         >
-                          Cancel request
+                          Cancel report
                         </Button>
                       </div>
                     </div>
                   ) : (
                     <div style={{ fontSize: 13, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Shield size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                      <ShieldCheck size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                       <span>
-                        This incident has progressed to <strong>{detail.status.replace('_', ' ')}</strong>.
-                        Cancellation and direct notes are locked once operations commence. For immediate emergency updates,
-                        contact local emergency authorities directly.
+                        This report has progressed to <strong>{getStatusLabel(detail.status, detail.status_label)}</strong>.
+                        Self-cancellation is locked once municipal dispatch begins.
                       </span>
                     </div>
                   )}
@@ -962,14 +935,13 @@ export default function MyRequests() {
         </div>
       )}
 
-      {/* ── Cancel Confirmation Modal ────────────────────────────────────────── */}
       <Modal
         isOpen={cancelModalOpen}
         onClose={() => {
           if (!cancelSubmitting) setCancelModalOpen(false);
         }}
-        title="Cancel Emergency Request"
-        description="Are you sure you want to cancel this emergency request? Response teams will be notified that assistance is no longer required."
+        title="Cancel Issue Report"
+        description="Are you sure you want to cancel this report? Municipal dispatch will remove it from the active queue."
         footer={
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
             <Button
@@ -978,7 +950,7 @@ export default function MyRequests() {
               disabled={cancelSubmitting}
               onClick={() => setCancelModalOpen(false)}
             >
-              Keep request active
+              Keep report active
             </Button>
             <Button
               variant="danger"
@@ -997,7 +969,7 @@ export default function MyRequests() {
           </label>
           <Textarea
             id="cancel-reason"
-            placeholder="e.g. Neighbors helped evacuate safely, water receded..."
+            placeholder="e.g. Streetlight turned back on, duplicate submission..."
             value={cancelReason}
             onChange={(e) => setCancelReason(e.target.value)}
             rows={3}

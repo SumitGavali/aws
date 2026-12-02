@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { useToast } from '../context/ToastContext';
+import { FEATURE_FLAGS } from '../config/domain';
 import {
   Table,
   Button,
@@ -100,12 +101,12 @@ function formatActionBadge(action) {
 function formatTargetLabel(entityType, entityId) {
   if (!entityType) return '—';
   const typeMap = {
-    incident: 'Incident',
-    response_team: 'Rescue Team',
-    vehicle: 'Vehicle',
+    incident: 'Issue',
+    response_team: 'Repair Crew',
+    vehicle: 'Fleet Vehicle',
     supply: 'Supply',
-    place: 'Shelter / Facility',
-    announcement: 'Announcement',
+    place: 'Civic Facility',
+    announcement: 'Notice',
     user: 'User',
   };
   const label = typeMap[entityType] || entityType;
@@ -120,8 +121,8 @@ function extractDiffSummary(details) {
     return (
       <span style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
         <code style={{ color: 'var(--text-muted)' }}>{details.old_status}</code>
-        <span style={{ color: '#22C7FF' }}>→</span>
-        <code style={{ color: '#22C7FF', fontWeight: 600 }}>{details.new_status}</code>
+        <span style={{ color: 'var(--primary)' }}>→</span>
+        <code style={{ color: 'var(--primary)', fontWeight: 600 }}>{details.new_status}</code>
       </span>
     );
   }
@@ -172,7 +173,8 @@ function extractDiffSummary(details) {
 
 export default function AdminActivity() {
   const toast = useToast();
-  const [activeTab, setActiveTab] = useState('notifications'); // 'notifications' | 'audit'
+  const showAnnouncements = FEATURE_FLAGS.ENABLE_EMERGENCY_ANNOUNCEMENTS;
+  const [activeTab, setActiveTab] = useState(showAnnouncements ? 'notifications' : 'audit');
 
   // ── Tab 1: Announcements State ─────────────────────────────────
   const [announcements, setAnnouncements] = useState([]);
@@ -284,9 +286,13 @@ export default function AdminActivity() {
   }, [auditPage, auditLimit, auditSearch, auditActionFilter, auditEntityFilter, auditStartDate, auditEndDate, toast]);
 
   useEffect(() => {
-    fetchAnnouncements();
+    if (showAnnouncements) {
+      fetchAnnouncements();
+    } else {
+      setAnnouncementsLoading(false);
+    }
     fetchSystemNotifications();
-  }, [fetchAnnouncements, fetchSystemNotifications]);
+  }, [fetchAnnouncements, fetchSystemNotifications, showAnnouncements]);
 
   useEffect(() => {
     if (activeTab === 'audit') {
@@ -480,14 +486,14 @@ export default function AdminActivity() {
           }}
         >
           <div>
-            <h1 className="ui-page-title">Notifications &amp; Audit Trail</h1>
+            <h1 className="ui-page-title">Audit Log</h1>
             <p className="ui-page-desc">
-              Public emergency broadcast advisories, citizen notification logs, and immutable administrative security ledger.
+              Immutable municipal dispatch audit ledger and automated citizen status notification logs.
             </p>
           </div>
 
           <div style={{ display: 'flex', gap: 10 }}>
-            {activeTab === 'notifications' && (
+            {showAnnouncements && activeTab === 'notifications' && (
               <Button
                 variant="primary"
                 icon={Plus}
@@ -521,30 +527,40 @@ export default function AdminActivity() {
         </div>
 
         {/* Top Stat Cards */}
-        <div className="ui-stat-grid" style={{ marginBottom: 20 }}>
-          <StatCard
-            label="Active Broadcasts"
-            value={activeBroadcastsCount}
-            icon={Radio}
-            variant={activeBroadcastsCount > 0 ? 'info' : 'default'}
-          />
-          <StatCard
-            label="Critical Advisories"
-            value={criticalCount}
-            icon={Siren}
-            variant={criticalCount > 0 ? 'critical' : 'default'}
-          />
+        <div
+          className="ui-stat-grid"
+          style={{
+            marginBottom: 20,
+            gridTemplateColumns: !showAnnouncements ? 'repeat(auto-fit, minmax(220px, 1fr))' : undefined,
+          }}
+        >
+          {showAnnouncements && (
+            <>
+              <StatCard
+                label="Active Broadcasts"
+                value={activeBroadcastsCount}
+                icon={Radio}
+                variant={activeBroadcastsCount > 0 ? 'info' : 'default'}
+              />
+              <StatCard
+                label="Critical Advisories"
+                value={criticalCount}
+                icon={Siren}
+                variant={criticalCount > 0 ? 'critical' : 'default'}
+              />
+            </>
+          )}
           <StatCard
             label="Citizen Updates Sent"
             value={systemNotifsTotal}
             icon={Bell}
-            variant="default"
+            variant="blue"
           />
           <StatCard
             label="Audit Events Logged"
             value={auditTotal}
             icon={Shield}
-            variant="success"
+            variant="green"
           />
         </div>
 
@@ -555,42 +571,9 @@ export default function AdminActivity() {
             gap: 8,
             borderBottom: '1px solid var(--border)',
             marginBottom: 20,
-            paddingBottom: 2,
+            paddingBottom: 8,
           }}
         >
-          <button
-            type="button"
-            onClick={() => setActiveTab('notifications')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 18px',
-              fontSize: 'var(--text-sm)',
-              fontWeight: activeTab === 'notifications' ? 600 : 500,
-              color: activeTab === 'notifications' ? '#22C7FF' : 'var(--text-secondary)',
-              background: activeTab === 'notifications' ? 'rgba(1, 174, 253, 0.12)' : 'transparent',
-              border: activeTab === 'notifications' ? '1px solid rgba(1, 174, 253, 0.35)' : '1px solid transparent',
-              borderRadius: 'var(--radius-md)',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <Megaphone size={16} />
-            <span>Notifications &amp; Announcements</span>
-            <span
-              style={{
-                padding: '2px 7px',
-                borderRadius: 10,
-                fontSize: 11,
-                background: activeTab === 'notifications' ? 'rgba(1, 174, 253, 0.25)' : 'var(--panel)',
-                color: activeTab === 'notifications' ? '#FFF' : 'var(--text-muted)',
-              }}
-            >
-              {announcements.length}
-            </span>
-          </button>
-
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
@@ -598,39 +581,72 @@ export default function AdminActivity() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: 8,
-              padding: '10px 18px',
+              padding: '8px 16px',
               fontSize: 'var(--text-sm)',
               fontWeight: activeTab === 'audit' ? 600 : 500,
-              color: activeTab === 'audit' ? '#22C7FF' : 'var(--text-secondary)',
-              background: activeTab === 'audit' ? 'rgba(1, 174, 253, 0.12)' : 'transparent',
-              border: activeTab === 'audit' ? '1px solid rgba(1, 174, 253, 0.35)' : '1px solid transparent',
+              color: activeTab === 'audit' ? 'var(--primary)' : 'var(--text-secondary)',
+              background: activeTab === 'audit' ? 'var(--accent-subdued)' : 'transparent',
+              border: activeTab === 'audit' ? '1px solid color-mix(in srgb, var(--primary) 35%, transparent)' : '1px solid transparent',
               borderRadius: 'var(--radius-md)',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
             }}
           >
             <Shield size={16} />
-            <span>Audit Trail</span>
+            <span>Audit Log</span>
             <span
               style={{
                 padding: '2px 7px',
                 borderRadius: 10,
                 fontSize: 11,
-                background: activeTab === 'audit' ? 'rgba(1, 174, 253, 0.25)' : 'var(--panel)',
+                background: activeTab === 'audit' ? 'var(--primary)' : 'var(--bg-surface-subdued)',
                 color: activeTab === 'audit' ? '#FFF' : 'var(--text-muted)',
               }}
             >
               {auditTotal}
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('notifications')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 16px',
+              fontSize: 'var(--text-sm)',
+              fontWeight: activeTab === 'notifications' ? 600 : 500,
+              color: activeTab === 'notifications' ? 'var(--primary)' : 'var(--text-secondary)',
+              background: activeTab === 'notifications' ? 'var(--accent-subdued)' : 'transparent',
+              border: activeTab === 'notifications' ? '1px solid color-mix(in srgb, var(--primary) 35%, transparent)' : '1px solid transparent',
+              borderRadius: 'var(--radius-md)',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <Bell size={16} />
+            <span>{showAnnouncements ? 'Notifications & Announcements' : 'Citizen Notification Log'}</span>
+            <span
+              style={{
+                padding: '2px 7px',
+                borderRadius: 10,
+                fontSize: 11,
+                background: activeTab === 'notifications' ? 'var(--primary)' : 'var(--bg-surface-subdued)',
+                color: activeTab === 'notifications' ? '#FFF' : 'var(--text-muted)',
+              }}
+            >
+              {showAnnouncements ? announcements.length : systemNotifsTotal}
+            </span>
+          </button>
         </div>
 
         {/* ════════════════════════════════════════════════════════════════ */}
-        {/* TAB 1: NOTIFICATIONS & ANNOUNCEMENTS                             */}
+        {/* TAB 1: CITIZEN NOTIFICATION LOG (+ Legacy Broadcasts if flagged) */}
         {/* ════════════════════════════════════════════════════════════════ */}
         {activeTab === 'notifications' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-            {/* Announcements Section */}
+            {showAnnouncements && (
             <Card
               title="Emergency Broadcast Announcements"
               action={
@@ -806,11 +822,11 @@ export default function AdminActivity() {
                 </div>
               )}
             </Card>
+            )}
 
-            {/* Recent Citizen Updates Sent by System */}
-            <Card title="Recent Citizen Updates Sent by System">
+            <Card title="Citizen Notification Log">
               <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginBottom: 16 }}>
-                Automated notification updates generated and delivered to citizen reporters when incident statuses progress or response teams are dispatched.
+                Automated notification updates delivered to citizens when issue statuses change or repair crews are dispatched.
               </p>
 
               {/* Filters */}
@@ -875,9 +891,9 @@ export default function AdminActivity() {
                 </Table>
               ) : systemNotifs.length === 0 ? (
                 <EmptyState
-                  icon={Bell}
+                  illustration="data"
                   title="No citizen updates logged"
-                  description="When response teams are assigned or incident statuses change, citizen notification logs will appear here."
+                  description="When repair crews are dispatched or issue statuses change, citizen notification logs will appear here."
                 />
               ) : (
                 <>
@@ -1016,7 +1032,7 @@ export default function AdminActivity() {
               <Info size={16} color="#3B82F6" style={{ flexShrink: 0 }} />
               <div>
                 <strong style={{ color: 'var(--text-primary)' }}>Application audit log.</strong>{' '}
-                AWS account activity is recorded separately in CloudTrail. All administrative actions, resource assignments, status transitions, and emergency advisories are recorded here in an immutable append-only ledger.
+                AWS account activity is recorded separately in CloudTrail. All administrative actions, crew dispatches, and status transitions are recorded here in an immutable append-only ledger.
               </div>
             </div>
 
@@ -1058,13 +1074,17 @@ export default function AdminActivity() {
                     options={[
                       { value: '', label: 'All action types' },
                       { value: 'status', label: 'Status transitions' },
-                      { value: 'assigned', label: 'Team assignments' },
-                      { value: 'resources', label: 'Resource dispatch / release' },
-                      { value: 'announcement', label: 'Broadcast announcements' },
-                      { value: 'supply', label: 'Supply adjustments' },
-                      { value: 'shelter', label: 'Shelter occupancy' },
-                      { value: 'team', label: 'Team management' },
+                      { value: 'assigned', label: 'Crew assignments' },
+                      { value: 'resources', label: 'Crew dispatch / release' },
+                      { value: 'team', label: 'Crew management' },
                       { value: 'vehicle', label: 'Vehicle management' },
+                      ...(showAnnouncements
+                        ? [
+                            { value: 'announcement', label: 'Broadcast announcements' },
+                            { value: 'supply', label: 'Supply adjustments' },
+                            { value: 'shelter', label: 'Shelter occupancy' },
+                          ]
+                        : []),
                     ]}
                   />
                 </div>
@@ -1081,12 +1101,16 @@ export default function AdminActivity() {
                     }}
                     options={[
                       { value: '', label: 'All target entities' },
-                      { value: 'incident', label: 'Incident' },
-                      { value: 'response_team', label: 'Response Team' },
-                      { value: 'vehicle', label: 'Vehicle' },
-                      { value: 'supply', label: 'Supply' },
-                      { value: 'place', label: 'Place / Shelter' },
-                      { value: 'announcement', label: 'Announcement' },
+                      { value: 'incident', label: 'Issue' },
+                      { value: 'response_team', label: 'Repair Crew' },
+                      { value: 'vehicle', label: 'Fleet Vehicle' },
+                      ...(showAnnouncements
+                        ? [
+                            { value: 'supply', label: 'Supply' },
+                            { value: 'place', label: 'Place / Shelter' },
+                            { value: 'announcement', label: 'Announcement' },
+                          ]
+                        : []),
                     ]}
                   />
                 </div>
@@ -1169,9 +1193,9 @@ export default function AdminActivity() {
                 />
               ) : auditLogs.length === 0 ? (
                 <EmptyState
-                  icon={Shield}
+                  illustration="data"
                   title="No audit log records found"
-                  description="Administrative and operational actions will be recorded in this append-only ledger."
+                  description="Administrative and dispatch actions will be recorded in this append-only ledger."
                 />
               ) : (
                 <>
@@ -1311,7 +1335,8 @@ export default function AdminActivity() {
           </div>
         )}
 
-        {/* ── Modal: Compose Announcement ────────────────────────────── */}
+        {/* ── Modal: Compose Announcement (Gated behind feature flag) ── */}
+        {showAnnouncements && (
         <Modal
           isOpen={isComposeOpen}
           onClose={() => setIsComposeOpen(false)}
@@ -1425,16 +1450,17 @@ export default function AdminActivity() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 12 }}>
-              <Button variant="secondary" onClick={() => setIsComposeOpen(false)} type="button">
-                Cancel
-              </Button>
-              <Button variant="primary" icon={Send} type="submit" disabled={composeLoading}>
-                {composeLoading ? 'Broadcasting...' : 'Publish & Broadcast'}
-              </Button>
-            </div>
-          </form>
-        </Modal>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 12 }}>
+                <Button variant="secondary" onClick={() => setIsComposeOpen(false)} type="button">
+                  Cancel
+                </Button>
+                <Button variant="primary" icon={Send} type="submit" disabled={composeLoading}>
+                  {composeLoading ? 'Broadcasting...' : 'Publish & Broadcast'}
+                </Button>
+              </div>
+            </form>
+          </Modal>
+        )}
 
         {/* ── Modal: Edit Announcement ───────────────────────────────── */}
         {editingAnn && (
@@ -1583,12 +1609,12 @@ export default function AdminActivity() {
                 </label>
                 <pre
                   style={{
-                    background: '#090D12',
+                    background: 'var(--bg-surface-subdued)',
                     padding: 12,
                     borderRadius: 6,
                     border: '1px solid var(--border)',
                     fontSize: 11,
-                    color: '#22C7FF',
+                    color: 'var(--primary)',
                     overflowX: 'auto',
                     maxHeight: 280,
                     margin: 0,

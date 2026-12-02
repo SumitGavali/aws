@@ -1,11 +1,8 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
-  LifeBuoy,
-  HeartPulse,
-  Utensils,
-  Home,
-  HelpCircle,
   UploadCloud,
   X,
   Plus,
@@ -20,21 +17,20 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { Button, Input, Textarea, Card } from '../components/ui';
-
-// ── Constants ──────────────────────────────────────────────────────────────────
-const CATEGORIES = [
-  { value: 'rescue',     label: 'Rescue',      icon: LifeBuoy,   desc: 'Trapped, rising waters, evacuation' },
-  { value: 'medical',    label: 'Medical',      icon: HeartPulse, desc: 'Injuries, critical triage, first aid' },
-  { value: 'food_water', label: 'Food & water', icon: Utensils,   desc: 'Emergency drinking water & rations' },
-  { value: 'shelter',    label: 'Shelter',      icon: Home,       desc: 'Displaced families, emergency housing' },
-  { value: 'other',      label: 'Other',        icon: HelpCircle, desc: 'Infrastructure, hazards, general' },
-];
+import {
+  CATEGORY_LIST,
+  getCategoryLabel,
+  getStatusLabel,
+} from '../config/domain';
+import AppTileLayer from '../components/map/AppTileLayer';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES  = ['image/jpeg', 'image/png', 'image/webp'];
 
+const DEFAULT_CENTER = [18.5204, 73.8567]; // Pune Civic Center
+
 const EMPTY_FORM = {
-  category:        'rescue',
+  category:        'pothole',
   description:     '',
   location_text:   '',
   latitude:        '',
@@ -42,7 +38,6 @@ const EMPTY_FORM = {
   people_affected: 1,
 };
 
-// ── Small helpers ──────────────────────────────────────────────────────────────
 function FieldError({ msg }) {
   if (!msg) return null;
   return (
@@ -59,14 +54,13 @@ function fmt(bytes) {
     : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-// ── Upload via XMLHttpRequest (gives progress events) ─────────────────────────
+// ── Upload via XMLHttpRequest (preserves presigned S3 PUT & local direct flow) ─
 function uploadWithProgress(url, method, body, contentType, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, url);
     if (contentType) xhr.setRequestHeader('Content-Type', contentType);
 
-    // For local direct upload, send auth token
     const token = typeof window !== 'undefined' ? sessionStorage.getItem('token') : null;
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
@@ -86,12 +80,120 @@ function uploadWithProgress(url, method, body, contentType, onProgress) {
   });
 }
 
+// ── Draggable Pin Picker Map ──────────────────────────────────────────────────
+function DraggablePinMap({ latitude, longitude, onChangeCoords }) {
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const markerRef = useRef(null);
+  const [mapInstance, setMapInstance] = useState(null);
+
+  const parsedLat = latitude !== '' && !Number.isNaN(Number(latitude)) ? Number(latitude) : null;
+  const parsedLon = longitude !== '' && !Number.isNaN(Number(longitude)) ? Number(longitude) : null;
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+    if (containerRef.current._leaflet_id) {
+      delete containerRef.current._leaflet_id;
+    }
+
+    const initialCenter = parsedLat != null && parsedLon != null ? [parsedLat, parsedLon] : DEFAULT_CENTER;
+    const map = L.map(containerRef.current, {
+      center: initialCenter,
+      zoom: 13,
+      minZoom: 10,
+      maxZoom: 18,
+      zoomControl: true,
+    });
+
+    const pinIcon = L.divIcon({
+      className: 'custom-navy-marker-wrap',
+      html: `<div style="width:28px;height:28px;border-radius:50%;background:var(--primary, #0F766E);border:3px solid #FFFFFF;box-shadow:0 3px 10px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;cursor:grab;">📍</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+
+    const marker = L.marker(initialCenter, { draggable: true, icon: pinIcon }).addTo(map);
+    marker.on('dragend', () => {
+      const pos = marker.getLatLng();
+      onChangeCoords(pos.lat.toFixed(6), pos.lng.toFixed(6));
+    });
+
+    map.on('click', (ev) => {
+      marker.setLatLng(ev.latlng);
+      onChangeCoords(ev.latlng.lat.toFixed(6), ev.latlng.lng.toFixed(6));
+    });
+
+    mapRef.current = map;
+    markerRef.current = marker;
+    setMapInstance(map);
+
+    setTimeout(() => {
+      if (mapRef.current) mapRef.current.invalidateSize();
+    }, 150);
+
+    return () => {
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+        markerRef.current = null;
+        setMapInstance(null);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mapRef.current || !markerRef.current) return;
+    if (parsedLat != null && parsedLon != null) {
+      const cur = markerRef.current.getLatLng();
+      if (Math.abs(cur.lat - parsedLat) > 0.00001 || Math.abs(cur.lng - parsedLon) > 0.00001) {
+        markerRef.current.setLatLng([parsedLat, parsedLon]);
+        mapRef.current.panTo([parsedLat, parsedLon]);
+      }
+    }
+  }, [parsedLat, parsedLon]);
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        height: 200,
+        borderRadius: 'var(--radius-md)',
+        overflow: 'hidden',
+        border: '1px solid var(--border-default)',
+        marginTop: 8,
+      }}
+    >
+      <div ref={containerRef} style={{ width: '100%', height: '100%' }}>
+        {mapInstance && <AppTileLayer map={mapInstance} tileType="map" />}
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 8,
+          left: 8,
+          zIndex: 400,
+          background: 'var(--panel)',
+          color: 'var(--text-secondary)',
+          border: '1px solid var(--border)',
+          borderRadius: 6,
+          padding: '3px 8px',
+          fontSize: 11,
+          pointerEvents: 'none',
+          boxShadow: 'var(--shadow-sm)',
+        }}
+      >
+        Click map or drag pin to refine issue location
+      </div>
+    </div>
+  );
+}
+
 // ── Main component ─────────────────────────────────────────────────────────────
 export default function ReportIncident() {
   const navigate    = useNavigate();
   const fileInputRef = useRef(null);
 
-  const [form, setForm]           = useState(EMPTY_FORM);
+  const [form, setForm]               = useState(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState({});
   const [globalError, setGlobalError] = useState('');
 
@@ -99,7 +201,7 @@ export default function ReportIncident() {
   const [photoFile, setPhotoFile]         = useState(null);
   const [photoPreview, setPhotoPreview]   = useState(null);
   const [isDragging, setIsDragging]       = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(null); // null | 0-100
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [photoError, setPhotoError]       = useState('');
 
   // Submission state
@@ -115,6 +217,11 @@ export default function ReportIncident() {
     setForm((p) => ({ ...p, [k]: e.target.value }));
     if (fieldErrors[k]) setFieldErrors((p) => ({ ...p, [k]: '' }));
   };
+
+  const handleCoordsChange = useCallback((lat, lon) => {
+    setForm((p) => ({ ...p, latitude: lat, longitude: lon }));
+    setFieldErrors((p) => ({ ...p, latitude: '', longitude: '' }));
+  }, []);
 
   // ── Geolocation ──────────────────────────────────────────────────────────────
   const handleUseLocation = useCallback(() => {
@@ -138,9 +245,9 @@ export default function ReportIncident() {
         setGeoLoading(false);
         const msgs = {
           [err.PERMISSION_DENIED]:
-            'Location access denied. Enable it in browser settings or enter coordinates manually.',
-          [err.POSITION_UNAVAILABLE]: 'Location unavailable. Please enter coordinates manually.',
-          [err.TIMEOUT]: 'Location request timed out. Please try again.',
+            'Location access denied. Drag the map pin or enter coordinates manually.',
+          [err.POSITION_UNAVAILABLE]: 'Location unavailable. Drag the map pin or enter coordinates manually.',
+          [err.TIMEOUT]: 'Location request timed out. Please try again or drag the map pin.',
         };
         setGeoError(msgs[err.code] || 'Unable to retrieve location.');
       },
@@ -174,7 +281,7 @@ export default function ReportIncident() {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // ── People stepper ───────────────────────────────────────────────────────────
+  // ── People impacted stepper ──────────────────────────────────────────────────
   const incPeople = () => setForm((p) => ({ ...p, people_affected: Math.min(1000, +p.people_affected + 1) }));
   const decPeople = () => setForm((p) => ({ ...p, people_affected: Math.max(1,    +p.people_affected - 1) }));
 
@@ -182,12 +289,12 @@ export default function ReportIncident() {
   const validate = () => {
     const e = {};
     if (!form.description || form.description.trim().length < 10)
-      e.description = 'Describe the situation (at least 10 characters).';
+      e.description = 'Describe the issue (at least 10 characters).';
     if (!form.location_text || form.location_text.trim().length < 3)
       e.location_text = 'Location must be at least 3 characters.';
     const pa = Number(form.people_affected);
     if (!pa || pa < 1 || pa > 1000)
-      e.people_affected = 'People affected must be between 1 and 1000.';
+      e.people_affected = 'Estimated residents impacted must be between 1 and 1000.';
     const lat = form.latitude  !== '' ? Number(form.latitude)  : null;
     const lon = form.longitude !== '' ? Number(form.longitude) : null;
     if ((lat !== null) !== (lon !== null)) {
@@ -200,7 +307,7 @@ export default function ReportIncident() {
     return e;
   };
 
-  // ── Submit ────────────────────────────────────────────────────────────────────
+  // ── Submit (preserves exact presign + PUT/POST + POST /incidents contract) ───
   const handleSubmit = async (e) => {
     e.preventDefault();
     setGlobalError('');
@@ -213,12 +320,10 @@ export default function ReportIncident() {
     try {
       let photo_key = null;
 
-      // ── Step 1: Upload photo via StorageService ────────────────────────────
       if (photoFile) {
         setUploadStatus('Requesting upload authorisation…');
         setUploadProgress(0);
 
-        // Ask backend for upload target (local direct-upload or S3 presigned URL)
         const presign = await api.post('/uploads/presign', {
           content_type: photoFile.type,
           incident_id:  null,
@@ -227,7 +332,6 @@ export default function ReportIncident() {
         setUploadStatus(`Uploading photo… (${fmt(photoFile.size)})`);
 
         if (presign.method === 'PUT') {
-          // S3: plain PUT with raw bytes — use XHR for progress
           await uploadWithProgress(
             presign.upload_url,
             'PUT',
@@ -236,7 +340,6 @@ export default function ReportIncident() {
             setUploadProgress,
           );
         } else {
-          // Local: POST raw bytes to /uploads/direct?key=…
           const directUrl = `${presign.upload_url}?key=${encodeURIComponent(presign.photo_key)}`;
           await uploadWithProgress(
             directUrl,
@@ -251,8 +354,7 @@ export default function ReportIncident() {
         setUploadProgress(100);
       }
 
-      // ── Step 2: Create incident (only stores photo_key) ────────────────────
-      setUploadStatus('Recording emergency report…');
+      setUploadStatus('Submitting civic issue report…');
       const payload = {
         category:        form.category,
         description:     form.description,
@@ -294,16 +396,16 @@ export default function ReportIncident() {
         <Card padding="lg" style={{ textAlign:'center' }}>
           <div style={{
             width:56, height:56, borderRadius:'50%',
-            background:'linear-gradient(135deg,#166534 0%,#15803d 100%)',
+            background:'linear-gradient(135deg,#0F766E 0%,#16A34A 100%)',
             display:'inline-flex', alignItems:'center', justifyContent:'center',
-            marginBottom:16, boxShadow:'0 0 0 8px rgba(22,101,52,0.12)',
+            marginBottom:16, boxShadow:'0 0 0 8px rgba(15,118,110,0.12)',
           }}>
             <CheckCircle2 size={28} strokeWidth={2} color="#fff" />
           </div>
 
-          <h1 className="ui-page-title" style={{ marginBottom:6 }}>Emergency report submitted</h1>
+          <h1 className="ui-page-title" style={{ marginBottom:6 }}>Issue report submitted</h1>
           <p className="ui-page-desc" style={{ marginBottom:24 }}>
-            Your report is logged and routed for response. Keep your tracking code safe.
+            Your report is logged and queued for municipal triage. Keep your tracking code for updates.
           </p>
 
           <div style={{
@@ -315,16 +417,15 @@ export default function ReportIncident() {
             {[
               ['Public reference', submittedIncident.public_code],
               ['Tracking code',    submittedIncident.tracking_code],
-              ['Category',         submittedIncident.category?.replace('_', ' ')],
+              ['Category',         getCategoryLabel(submittedIncident.category, submittedIncident.category_label)],
               ['Location',         submittedIncident.location_text || submittedIncident.address],
-              ['People affected',  submittedIncident.people_affected],
-              ['Status',           submittedIncident.status?.replace('_', ' ')],
+              ['Residents impacted', submittedIncident.people_affected],
+              ['Status',           getStatusLabel(submittedIncident.status, submittedIncident.status_label)],
               ...(submittedIncident.photo_key ? [['Photo', 'Attached ✓']] : []),
             ].map(([label, value]) => (
               <div key={label} style={{ display:'flex', justifyContent:'space-between', gap:12 }}>
                 <span style={{ color:'var(--text-secondary)', flexShrink:0 }}>{label}</span>
-                <span style={{ fontWeight:600, textAlign:'right', textTransform:'capitalize',
-                  wordBreak:'break-all' }}>{value ?? '—'}</span>
+                <span style={{ fontWeight:600, textAlign:'right', wordBreak:'break-all' }}>{value ?? '—'}</span>
               </div>
             ))}
           </div>
@@ -334,10 +435,10 @@ export default function ReportIncident() {
               setSubmittedIncident(null); setForm(EMPTY_FORM);
               setFieldErrors({}); setGlobalError(''); removePhoto();
             }}>
-              Submit another report
+              Report another issue
             </Button>
-            <Button variant="primary" onClick={() => navigate('/citizen')} icon={ArrowRight}>
-              Track this request
+            <Button variant="primary" onClick={() => navigate('/citizen/requests')} icon={ArrowRight}>
+              Track in My Reports
             </Button>
           </div>
         </Card>
@@ -351,19 +452,18 @@ export default function ReportIncident() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
         <div>
           <h1 className="ui-page-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#EF4444', boxShadow: '0 0 10px #EF4444' }} />
-            <span>Report Emergency</span>
+            <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--primary)', boxShadow: '0 0 8px var(--primary)' }} />
+            <span>Report an Issue</span>
           </h1>
-          <p className="ui-page-desc">Automated AI priority triage and immediate response dispatch for Pune district.</p>
+          <p className="ui-page-desc">Log street, lighting, water, or sanitation issues for municipal dispatch across Pune wards.</p>
         </div>
 
         <div className="live-indicator-wrap" style={{ marginTop: 4 }}>
-          <span className="live-indicator-dot" />
-          <span>Dispatch System Active · 24/7</span>
+          <span className="live-indicator-dot" style={{ background: 'var(--color-success)' }} />
+          <span>Municipal Dispatch Active · 24/7</span>
         </div>
       </div>
 
-      {/* Global error */}
       {globalError && (
         <div role="alert" style={{
           display: 'flex', alignItems: 'flex-start', gap: 10,
@@ -378,46 +478,48 @@ export default function ReportIncident() {
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="emergency-form-columns">
-          {/* ── Left Column Panel: Incident Classification & People Affected ── */}
+          {/* ── Left Column Panel: Issue Classification & Details ── */}
           <div className="emergency-panel-card">
             <div>
               <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 4px' }}>
-                Incident Classification
+                Issue Classification
               </h2>
               <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>
-                Select category and describe the situation to equip rescuers properly.
+                Select the category that best matches the civic issue so the right repair crew is dispatched.
               </p>
             </div>
 
-            {/* Category Selectable Icon Tiles */}
             <div className="ui-form-group">
               <label className="ui-label" style={{ marginBottom: 8 }}>
-                Type of emergency <span className="ui-required">*</span>
+                Issue category <span className="ui-required">*</span>
               </label>
               <div className="category-radio-grid">
-                {CATEGORIES.map(({ value, label, icon: Icon }) => {
-                  const sel = form.category === value;
+                {CATEGORY_LIST.map((cat) => {
+                  const Icon = cat.iconComponent;
+                  const sel = form.category === cat.key;
                   return (
                     <button
-                      key={value}
+                      key={cat.key}
                       type="button"
                       aria-pressed={sel}
-                      data-cat={value}
+                      data-cat={cat.key}
                       className={`category-radio-item ${sel ? 'is-selected' : ''}`}
-                      onClick={() => setForm((p) => ({ ...p, category: value }))}
+                      onClick={() => setForm((p) => ({ ...p, category: cat.key }))}
                     >
-                      <Icon size={20} strokeWidth={2} className="category-icon" />
-                      <span className="category-label">{label}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <span aria-hidden="true">{cat.icon}</span>
+                        <Icon size={17} strokeWidth={2} style={{ color: sel ? 'var(--primary)' : cat.color }} />
+                      </span>
+                      <span className="category-label">{cat.label}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* People affected */}
             <div className="ui-form-group">
               <label className="ui-label" htmlFor="people-stepper">
-                People affected or in danger <span className="ui-required">*</span>
+                Estimated commuters / residents impacted <span className="ui-required">*</span>
               </label>
               <div className="stepper-control">
                 <button
@@ -450,52 +552,49 @@ export default function ReportIncident() {
                 </button>
               </div>
               {fieldErrors.people_affected && <FieldError msg={fieldErrors.people_affected} />}
-              <span className="ui-hint" style={{ marginTop: 4 }}>Used by triage algorithm for immediate priority classification.</span>
+              <span className="ui-hint" style={{ marginTop: 4 }}>Helps compute severity score and target SLA window.</span>
             </div>
 
-            {/* Description */}
             <Textarea
-              label="Incident details & immediate danger"
+              label="Issue details & exact landmark notes"
               id="desc"
               required
               rows={4}
-              placeholder="Describe what is happening, trapped persons, water rising, power outage, or medical conditions…"
+              placeholder="Describe the pothole size, streetlight pole number, water main leak rate, or blocked drain location…"
               value={form.description}
               onChange={set('description')}
-              hint="Provide enough detail for rescue teams to bring correct boats, stretchers, or gear."
+              hint="Include details such as traffic obstruction, exposed wiring, or water accumulation."
               error={fieldErrors.description}
             />
           </div>
 
-          {/* ── Right Column Panel: Location, Mini Preview & Scene Photo ── */}
+          {/* ── Right Column Panel: Location, Draggable Pin & Photo ── */}
           <div className="emergency-panel-card">
             <div>
               <h2 style={{ fontSize: 'var(--text-base)', fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 4px' }}>
-                Location & Scene Evidence
+                Location &amp; Photo Evidence
               </h2>
               <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>
-                Pinpoint accurate coordinates and attach a scene photo if safe to do so.
+                Use GPS or drag the pin on the map, and attach a clear photo of the issue.
               </p>
             </div>
 
-            {/* Location Address */}
             <Input
-              label="Address or nearby landmark"
+              label="Street address, ward, or nearby landmark"
               id="location"
               required
-              placeholder="e.g. Near Alka Talkies Bridge, Sadashiv Peth, Pune"
+              placeholder="e.g. Near Karve Statue, Kothrud, Pune"
               value={form.location_text}
               onChange={set('location_text')}
-              hint="Landmarks, cross streets, or colony names aid field navigation."
+              hint="Street names, ward numbers, or shop landmarks speed up crew arrival."
               error={fieldErrors.location_text}
             />
 
-            {/* Coordinates + geolocation */}
             <div className="ui-form-group">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <label className="ui-label" style={{ margin: 0 }}>
                   GPS Coordinates{' '}
-                  <span style={{ color: 'var(--text-tertiary)', fontWeight: 400 }}>(optional)</span>
+                  <span style={{ color: 'var(--text-tertiary)', fontWeight: 400 }}>(optional · click or drag pin)</span>
                 </label>
                 <button
                   type="button"
@@ -554,30 +653,16 @@ export default function ReportIncident() {
                 />
               </div>
 
-              {/* Small preview map container */}
-              <div className="location-mini-preview" title="Location coordinate preview">
-                {form.latitude && form.longitude ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, color: 'var(--accent)' }}>
-                    <MapPin size={22} strokeWidth={2.2} style={{ filter: 'drop-shadow(0 0 6px rgba(14, 165, 245, 0.6))' }} />
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>
-                      Coordinates Set ({form.latitude}, {form.longitude})
-                    </span>
-                    <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>Pune District Command Grid</span>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, color: 'var(--text-tertiary)' }}>
-                    <MapPin size={20} strokeWidth={1.5} />
-                    <span style={{ fontSize: 11 }}>No GPS coordinates set yet</span>
-                    <span style={{ fontSize: 10 }}>Click &ldquo;Use my current location&rdquo; or enter above</span>
-                  </div>
-                )}
-              </div>
+              <DraggablePinMap
+                latitude={form.latitude}
+                longitude={form.longitude}
+                onChangeCoords={handleCoordsChange}
+              />
             </div>
 
-            {/* Photo upload with preview and progress */}
             <div className="ui-form-group">
               <label className="ui-label">
-                Scene Photo{' '}
+                Issue Photo{' '}
                 <span style={{ color: 'var(--text-tertiary)', fontWeight: 400 }}>(optional, max 5 MB)</span>
               </label>
 
@@ -590,7 +675,7 @@ export default function ReportIncident() {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <UploadCloud size={24} strokeWidth={1.5} style={{ color: 'var(--text-tertiary)', marginBottom: 6 }} />
-                  <div style={{ fontSize: 13, fontWeight: 500 }}>Click to upload or drag photo here</div>
+                  <div style={{ fontSize: 13, fontWeight: 500 }}>Click to capture/upload or drag photo here</div>
                   <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
                     JPEG, PNG, or WebP · max 5 MB
                   </div>
@@ -598,15 +683,15 @@ export default function ReportIncident() {
                     ref={fileInputRef}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
                     onChange={(e) => setFile(e.target.files?.[0])}
                     style={{ display: 'none' }}
                   />
                 </div>
               ) : (
                 <div className="photo-preview-box">
-                  <img src={photoPreview} alt="Incident scene preview" className="photo-preview-img" />
+                  <img src={photoPreview} alt="Issue scene preview" className="photo-preview-img" />
 
-                  {/* File info bar */}
                   <div style={{
                     display: 'flex', alignItems: 'center', gap: 8,
                     padding: '8px 12px', background: 'var(--bg-surface-subdued)',
@@ -620,7 +705,6 @@ export default function ReportIncident() {
                     <span>{fmt(photoFile?.size ?? 0)}</span>
                   </div>
 
-                  {/* Upload progress bar */}
                   {uploadProgress !== null && (
                     <div style={{ padding: '6px 12px 8px', background: 'var(--bg-surface-subdued)', borderTop: '1px solid var(--border-default)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-secondary)', marginBottom: 4 }}>
@@ -630,7 +714,7 @@ export default function ReportIncident() {
                       <div style={{ height: 4, borderRadius: 2, background: 'var(--border-default)', overflow: 'hidden' }}>
                         <div style={{
                           height: '100%', borderRadius: 2,
-                          background: uploadProgress === 100 ? 'var(--pill-status-resolved-text)' : 'var(--accent)',
+                          background: uploadProgress === 100 ? 'var(--color-success)' : 'var(--accent)',
                           width: `${uploadProgress}%`,
                           transition: 'width 0.2s ease',
                         }} />
@@ -655,28 +739,27 @@ export default function ReportIncident() {
           </div>
         </div>
 
-        {/* ── Sticky Submit Bar at Bottom ── */}
         <div className="sticky-submit-bar" style={{ marginTop: 24, borderRadius: 'var(--radius-lg)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#EF4444', animation: 'pulse-live 1.8s infinite' }} />
-            <span>Emergency reports are reviewed by live dispatchers immediately upon submission.</span>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)', animation: 'pulse-live 1.8s infinite' }} />
+            <span>Submitted reports are triaged automatically and routed to the nearest ward repair crew.</span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <Button
               type="submit"
               id="btn-submit-report"
-              variant="danger"
+              variant="primary"
               size="lg"
               loading={loading}
               disabled={loading}
-              style={{ minHeight: 44, padding: '0 28px', fontWeight: 600, boxShadow: '0 0 16px rgba(239, 68, 68, 0.4)' }}
+              style={{ minHeight: 44, padding: '0 28px', fontWeight: 600 }}
             >
               {loading
                 ? (uploadStatus || 'Submitting report…')
                 : globalError
                   ? 'Retry submission'
-                  : 'Submit Emergency Report'}
+                  : 'Submit Issue Report'}
             </Button>
           </div>
         </div>

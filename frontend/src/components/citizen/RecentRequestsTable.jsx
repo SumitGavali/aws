@@ -1,24 +1,12 @@
 import { Link } from 'react-router-dom';
+import { FileText, MapPin, ArrowRight } from 'lucide-react';
 import {
-  FileText,
-  MapPin,
-  HeartPulse,
-  Utensils,
-  Home,
-  HelpCircle,
-  Waves,
-  ArrowRight,
-  AlertTriangle,
-} from 'lucide-react';
-
-const CATEGORY_MAP = {
-  rescue: { label: 'Rescue', icon: AlertTriangle, color: '#F04438' },
-  flooding: { label: 'Flooding', icon: Waves, color: '#F59E0B' },
-  medical: { label: 'Medical', icon: HeartPulse, color: '#01AEFD' },
-  food_water: { label: 'Food & Water', icon: Utensils, color: '#F59E0B' },
-  shelter: { label: 'Shelter', icon: Home, color: '#34D399' },
-  other: { label: 'Other', icon: HelpCircle, color: '#8997A5' },
-};
+  getCategoryMeta,
+  getCategoryLabel,
+  getStatusLabel,
+  getSeverityLabel,
+} from '../../config/domain';
+import { SlaChip, Skeleton } from '../ui';
 
 function formatTimeAgo(dateInput) {
   if (!dateInput) return 'Just now';
@@ -71,28 +59,13 @@ export default function RecentRequestsTable({
     }
   };
 
-  const formatStatusLabel = (status) => {
-    if (!status) return 'Reported';
-    switch (status.toLowerCase()) {
-      case 'under_review':
-        return 'Under Review';
-      case 'in_progress':
-      case 'assigned':
-        return 'In Progress';
-      case 'resolved':
-        return 'Resolved';
-      default:
-        return status.charAt(0).toUpperCase() + status.slice(1);
-    }
-  };
-
   return (
-    <section className="citizen-table-card" aria-label="Recent Emergency Requests">
+    <section className="citizen-table-card" aria-label="Recent Issue Reports">
       <div className="citizen-section-header">
         <div className="citizen-section-title-wrap">
           <span className="citizen-section-title">
-            <FileText size={15} strokeWidth={2.2} style={{ color: '#01AEFD' }} aria-hidden="true" />
-            Recent Emergency Requests
+            <FileText size={15} strokeWidth={2.2} style={{ color: 'var(--primary)' }} aria-hidden="true" />
+            Recent Issue Reports
             {isDemo && (
               <span
                 style={{
@@ -102,39 +75,41 @@ export default function RecentRequestsTable({
                   letterSpacing: '0.04em',
                   padding: '2px 6px',
                   borderRadius: 4,
-                  background: 'rgba(245, 158, 11, 0.15)',
-                  color: '#FCD34D',
-                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                  background: 'var(--tint-amber-bg)',
+                  color: 'var(--amber-accent)',
+                  border: '1px solid var(--tint-amber-border)',
                   marginLeft: 6,
                 }}
               >
-                Demo Data
+                Sample Data
               </span>
             )}
           </span>
-          <span className="citizen-section-sub">Your latest submitted requests</span>
+          <span className="citizen-section-sub">Your latest submitted municipal issues</span>
         </div>
 
         <Link to="/citizen/requests" className="citizen-section-link">
-          <span>View all requests</span>
+          <span>View all reports</span>
           <ArrowRight size={13} strokeWidth={2} aria-hidden="true" />
         </Link>
       </div>
 
       <div className="citizen-table-wrapper">
         {loading ? (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: '#8997A5', fontSize: 13 }}>
-            Loading your submitted requests...
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 0' }}>
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} height="38px" width="100%" />
+            ))}
           </div>
         ) : requests.length === 0 ? (
-          <div style={{ padding: '32px 0', textAlign: 'center', color: '#8997A5' }}>
-            <p style={{ margin: '0 0 12px 0', fontSize: 13 }}>You have not submitted any emergency reports yet.</p>
+          <div style={{ padding: '32px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
+            <p style={{ margin: '0 0 12px 0', fontSize: 13 }}>You have not submitted any civic issue reports yet.</p>
             <Link
               to="/citizen/report"
               className="citizen-hero-btn"
               style={{ display: 'inline-flex', padding: '7px 14px', fontSize: 12 }}
             >
-              Report Emergency
+              Report an Issue
             </Link>
           </div>
         ) : (
@@ -142,19 +117,19 @@ export default function RecentRequestsTable({
             <thead>
               <tr>
                 <th scope="col" style={{ width: '12%' }}>ID</th>
-                <th scope="col" style={{ width: '18%' }}>Category</th>
-                <th scope="col" style={{ width: '26%' }}>Location</th>
-                <th scope="col" style={{ width: '14%' }}>Priority</th>
+                <th scope="col" style={{ width: '20%' }}>Category</th>
+                <th scope="col" style={{ width: '24%' }}>Location</th>
+                <th scope="col" style={{ width: '12%' }}>Severity</th>
                 <th scope="col" style={{ width: '14%' }}>Status</th>
-                <th scope="col" style={{ width: '16%' }}>Reported</th>
-                <th scope="col" style={{ width: '10%' }}>Actions</th>
+                <th scope="col" style={{ width: '12%' }}>Reported</th>
+                <th scope="col" style={{ width: '6%' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {requests.map((r) => {
-                const catInfo = CATEGORY_MAP[r.category] || CATEGORY_MAP.other;
-                const CatIcon = catInfo.icon;
-                const publicCode = r.public_code ? `#${r.public_code}` : `#DR-${r.id}`;
+                const catMeta = getCategoryMeta(r.category);
+                const CatIcon = catMeta.iconComponent;
+                const publicCode = r.public_code ? `#${r.public_code}` : `#CP-${r.id}`;
                 const locationText = r.address || r.location_text || 'Pune';
 
                 return (
@@ -162,13 +137,13 @@ export default function RecentRequestsTable({
                     <td className="citizen-table-id">{publicCode}</td>
                     <td>
                       <div className="citizen-category-cell">
-                        <CatIcon size={14} strokeWidth={2.2} style={{ color: catInfo.color }} className="citizen-category-icon" aria-hidden="true" />
-                        <span>{catInfo.label}</span>
+                        <CatIcon size={14} strokeWidth={2.2} style={{ color: catMeta.color }} className="citizen-category-icon" aria-hidden="true" />
+                        <span>{getCategoryLabel(r.category, r.category_label)}</span>
                       </div>
                     </td>
                     <td>
                       <div className="citizen-location-cell" title={locationText}>
-                        <MapPin size={12} strokeWidth={2} style={{ color: '#8997A5', flexShrink: 0 }} aria-hidden="true" />
+                        <MapPin size={12} strokeWidth={2} style={{ color: 'var(--text-muted)', flexShrink: 0 }} aria-hidden="true" />
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 170 }}>
                           {locationText}
                         </span>
@@ -176,15 +151,18 @@ export default function RecentRequestsTable({
                     </td>
                     <td>
                       <span className={`citizen-badge-pill ${getPriorityClass(r.priority)}`}>
-                        {r.priority ? r.priority.charAt(0).toUpperCase() + r.priority.slice(1) : 'Low'}
+                        {getSeverityLabel(r.priority, r.priority_label)}
                       </span>
                     </td>
                     <td>
-                      <span className={`citizen-badge-pill ${getStatusClass(r.status)}`}>
-                        {formatStatusLabel(r.status)}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span className={`citizen-badge-pill ${getStatusClass(r.status)}`}>
+                          {getStatusLabel(r.status, r.status_label)}
+                        </span>
+                        <SlaChip incident={r} size="sm" showCountdown={false} />
+                      </div>
                     </td>
-                    <td style={{ color: '#8997A5' }}>
+                    <td style={{ color: 'var(--text-muted)' }}>
                       {r.reported_time || formatTimeAgo(r.created_at)}
                     </td>
                     <td>
@@ -192,7 +170,7 @@ export default function RecentRequestsTable({
                         type="button"
                         className="citizen-view-action-btn"
                         onClick={() => onSelectIncident?.(r)}
-                        aria-label={`View details for request ${publicCode}`}
+                        aria-label={`View details for report ${publicCode}`}
                       >
                         <span>View</span>
                         <ArrowRight size={11} strokeWidth={2.2} aria-hidden="true" />

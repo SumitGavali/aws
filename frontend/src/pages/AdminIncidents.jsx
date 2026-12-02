@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -8,20 +8,15 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  Filter,
   ChevronLeft,
   ChevronRight,
-  Flame,
-  ShieldAlert,
-  Clock,
-  CheckCircle2,
-  Users,
 } from 'lucide-react';
 import { api } from '../api';
 import { useToast } from '../context/ToastContext';
 import {
   Table,
   Badge,
+  SlaChip,
   AutoTriagedTag,
   Card,
   Input,
@@ -32,34 +27,31 @@ import {
   formatFullTime,
 } from '../components/ui';
 import IncidentDetailDrawer from '../components/admin/IncidentDetailDrawer';
+import {
+  CATEGORY_LIST,
+  STATUS_LABELS,
+  SEVERITY_LABELS,
+  getCategoryMeta,
+  getCategoryLabel,
+} from '../config/domain';
 
 const STATUS_CHIPS = [
   { id: '', label: 'All Statuses' },
-  { id: 'pending', label: 'Pending' },
+  { id: 'pending', label: 'Awaiting Triage' },
   { id: 'active', label: 'Active' },
-  { id: 'reported', label: 'Reported' },
-  { id: 'under_review', label: 'Under Review' },
-  { id: 'assigned', label: 'Assigned' },
-  { id: 'in_progress', label: 'In Progress' },
-  { id: 'resolved', label: 'Resolved' },
-  { id: 'cancelled', label: 'Cancelled' },
+  ...Object.entries(STATUS_LABELS).map(([id, label]) => ({ id, label })),
 ];
 
 const PRIORITY_CHIPS = [
-  { id: '', label: 'All Priorities' },
-  { id: 'critical', label: 'Critical' },
-  { id: 'high', label: 'High' },
-  { id: 'medium', label: 'Medium' },
-  { id: 'low', label: 'Low' },
+  { id: '', label: 'All Severities' },
+  ...Object.entries(SEVERITY_LABELS)
+    .filter(([k]) => k !== 'pending')
+    .map(([id, label]) => ({ id, label })),
 ];
 
 const CATEGORY_CHIPS = [
   { id: '', label: 'All Categories' },
-  { id: 'rescue', label: 'Rescue' },
-  { id: 'medical', label: 'Medical' },
-  { id: 'food_water', label: 'Food & Water' },
-  { id: 'shelter', label: 'Shelter' },
-  { id: 'other', label: 'Other' },
+  ...CATEGORY_LIST.map((c) => ({ id: c.key, label: `${c.icon} ${c.label}` })),
 ];
 
 export default function AdminIncidents() {
@@ -72,7 +64,6 @@ export default function AdminIncidents() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Filters from searchParams or defaults
   const [page, setPage] = useState(Number(searchParams.get('page')) || 1);
   const [limit] = useState(20);
   const [search, setSearch] = useState(searchParams.get('search') || '');
@@ -81,17 +72,14 @@ export default function AdminIncidents() {
   const [priorityFilter, setPriorityFilter] = useState(searchParams.get('priority') || '');
   const [categoryFilter, setCategoryFilter] = useState(searchParams.get('category') || '');
 
-  // Sorting
   const [sortBy, setSortBy] = useState(searchParams.get('sort_by') || 'created_at');
   const [sortOrder, setSortOrder] = useState(searchParams.get('sort_order') || 'desc');
 
-  // Drawer detail state
   const [selectedIncidentId, setSelectedIncidentId] = useState(
     searchParams.get('selectedId') ? Number(searchParams.get('selectedId')) : null
   );
   const [drawerOpen, setDrawerOpen] = useState(Boolean(searchParams.get('selectedId')));
 
-  // Search input debounce (350ms)
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(search);
@@ -100,7 +88,6 @@ export default function AdminIncidents() {
     return () => clearTimeout(handler);
   }, [search]);
 
-  // Sync searchParams
   useEffect(() => {
     const sp = new URLSearchParams();
     if (page > 1) sp.set('page', String(page));
@@ -115,7 +102,6 @@ export default function AdminIncidents() {
     setSearchParams(sp, { replace: true });
   }, [page, debouncedSearch, statusFilter, priorityFilter, categoryFilter, sortBy, sortOrder, selectedIncidentId, setSearchParams]);
 
-  // Fetch incidents list from backend API
   const fetchIncidents = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -135,8 +121,8 @@ export default function AdminIncidents() {
       setTotal(data.total || 0);
       setTotalPages(data.total_pages || 1);
     } catch (err) {
-      setError(err.message || 'Failed to load emergency incidents.');
-      toast.error(err.message || 'Error loading incident data.');
+      setError(err.message || 'Failed to load municipal issues.');
+      toast.error(err.message || 'Error loading issues data.');
     } finally {
       setLoading(false);
     }
@@ -146,7 +132,6 @@ export default function AdminIncidents() {
     fetchIncidents();
   }, [fetchIncidents]);
 
-  // Sort toggle handler
   const handleSort = (field) => {
     if (sortBy === field) {
       setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
@@ -199,12 +184,11 @@ export default function AdminIncidents() {
 
   return (
     <div className="admin-incidents-page">
-      {/* Page Header */}
       <div className="admin-incidents-header">
         <div>
-          <h1 className="ui-page-title">Incident Management</h1>
+          <h1 className="ui-page-title">Issues</h1>
           <p className="ui-page-desc">
-            Monitor, triage, assign response teams, and update emergency reports.
+            Triage citizen reports, assign repair crews, monitor SLA countdowns, and verify fixes.
           </p>
         </div>
 
@@ -221,9 +205,7 @@ export default function AdminIncidents() {
         </div>
       </div>
 
-      {/* Filter Controls & Search */}
       <div className="admin-incidents-controls">
-        {/* Search bar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 260 }}>
             <Input
@@ -247,7 +229,6 @@ export default function AdminIncidents() {
           )}
         </div>
 
-        {/* Filter Chips: Status */}
         <div className="filter-chips-section">
           <span className="filter-chips-label">Status:</span>
           <div className="filter-chips-row">
@@ -270,11 +251,9 @@ export default function AdminIncidents() {
           </div>
         </div>
 
-        {/* Filter Chips: Priority & Category */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-          {/* Priority chips */}
           <div className="filter-chips-section" style={{ flex: 1, minWidth: 240 }}>
-            <span className="filter-chips-label">Priority:</span>
+            <span className="filter-chips-label">Severity:</span>
             <div className="filter-chips-row">
               {PRIORITY_CHIPS.map((chip) => {
                 const active = priorityFilter === chip.id;
@@ -295,7 +274,6 @@ export default function AdminIncidents() {
             </div>
           </div>
 
-          {/* Category chips */}
           <div className="filter-chips-section" style={{ flex: 1, minWidth: 280 }}>
             <span className="filter-chips-label">Category:</span>
             <div className="filter-chips-row">
@@ -320,12 +298,11 @@ export default function AdminIncidents() {
         </div>
       </div>
 
-      {/* Incidents Table / States */}
       {error ? (
-        <Card style={{ padding: 32, textAlign: 'center', borderColor: 'rgba(239, 68, 68, 0.3)' }}>
-          <AlertTriangle size={36} color="#EF4444" style={{ margin: '0 auto 12px' }} />
-          <h3 style={{ fontSize: 16, fontWeight: 600, color: '#EF4444', marginBottom: 6 }}>
-            Failed to Load Incidents
+        <Card style={{ padding: 32, textAlign: 'center', borderColor: 'var(--danger-border)' }}>
+          <AlertTriangle size={36} color="var(--color-critical)" style={{ margin: '0 auto 12px' }} />
+          <h3 style={{ fontSize: 16, fontWeight: 600, color: 'var(--color-critical)', marginBottom: 6 }}>
+            Failed to Load Issues
           </h3>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
             {error}
@@ -339,35 +316,35 @@ export default function AdminIncidents() {
           <Table compact>
             <thead>
               <tr>
-                <th style={{ width: 85 }}>ID</th>
+                <th style={{ width: 90 }}>ID</th>
                 <th>Category</th>
                 <th>Location</th>
-                <th>Affected</th>
-                <th>Priority</th>
+                <th>Impacted</th>
+                <th>Severity</th>
                 <th>Status</th>
+                <th>SLA</th>
                 <th>Triage</th>
                 <th>Reported</th>
                 <th style={{ width: 100, textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              <SkeletonTableRow columns={9} />
-              <SkeletonTableRow columns={9} />
-              <SkeletonTableRow columns={9} />
-              <SkeletonTableRow columns={9} />
-              <SkeletonTableRow columns={9} />
-              <SkeletonTableRow columns={9} />
+              <SkeletonTableRow columns={10} />
+              <SkeletonTableRow columns={10} />
+              <SkeletonTableRow columns={10} />
+              <SkeletonTableRow columns={10} />
+              <SkeletonTableRow columns={10} />
             </tbody>
           </Table>
         </Card>
       ) : incidents.length === 0 ? (
         <EmptyState
-          icon={AlertTriangle}
-          title={hasActiveFilters ? 'No matching incidents found' : 'No incidents reported'}
+          illustration="issues"
+          title={hasActiveFilters ? 'No matching issues found' : 'No civic issues reported'}
           description={
             hasActiveFilters
-              ? 'Try widening your search terms or clearing your status, priority, or category filters.'
-              : 'Citizen reports will appear here in real-time as emergency dispatches are submitted.'
+              ? 'Try widening your search terms or clearing your status, severity, or category filters.'
+              : 'Citizen issue reports will appear here in real time.'
           }
           action={
             hasActiveFilters ? (
@@ -386,7 +363,7 @@ export default function AdminIncidents() {
                   <th
                     style={{ width: 90, cursor: 'pointer' }}
                     onClick={() => handleSort('id')}
-                    title="Sort by Incident ID"
+                    title="Sort by Issue ID"
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       ID {renderSortIcon('id')}
@@ -408,20 +385,20 @@ export default function AdminIncidents() {
                   <th
                     style={{ cursor: 'pointer' }}
                     onClick={() => handleSort('people_affected')}
-                    title="Sort by People Affected"
+                    title="Sort by Residents Impacted"
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      Affected {renderSortIcon('people_affected')}
+                      Impacted {renderSortIcon('people_affected')}
                     </div>
                   </th>
 
                   <th
                     style={{ cursor: 'pointer' }}
                     onClick={() => handleSort('priority')}
-                    title="Sort by Priority"
+                    title="Sort by Severity"
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      Priority {renderSortIcon('priority')}
+                      Severity {renderSortIcon('priority')}
                     </div>
                   </th>
 
@@ -434,6 +411,8 @@ export default function AdminIncidents() {
                       Status {renderSortIcon('status')}
                     </div>
                   </th>
+
+                  <th>SLA</th>
 
                   <th>Triage</th>
 
@@ -453,22 +432,26 @@ export default function AdminIncidents() {
               <tbody>
                 {incidents.map((incident) => {
                   const isSelected = selectedIncidentId === incident.id && drawerOpen;
+                  const catMeta = getCategoryMeta(incident.category);
+                  const hasSla = Boolean(incident?.sla_deadline || incident?.sla_status);
+
                   return (
                     <tr
                       key={incident.id}
                       onClick={() => handleOpenDetail(incident.id)}
                       style={{
                         cursor: 'pointer',
-                        backgroundColor: isSelected ? 'rgba(1, 174, 253, 0.08)' : undefined,
+                        backgroundColor: isSelected ? 'var(--accent-subdued)' : undefined,
                       }}
                     >
-                      <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--accent-primary)' }}>
+                      <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--primary)' }}>
                         {incident.public_code || `#${incident.id}`}
                       </td>
 
-                      <td style={{ textTransform: 'capitalize', fontWeight: 500 }}>
-                        <span className="incident-cat-cell">
-                          {incident.category?.replace(/_/g, ' ')}
+                      <td style={{ fontWeight: 500 }}>
+                        <span className="incident-cat-cell" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <span>{catMeta.icon}</span>
+                          <span>{getCategoryLabel(incident.category, incident.category_label)}</span>
                         </span>
                       </td>
 
@@ -486,7 +469,7 @@ export default function AdminIncidents() {
 
                       <td style={{ fontWeight: 500 }}>
                         {incident.people_affected != null ? (
-                          <span style={{ color: incident.people_affected > 5 ? '#F04438' : 'var(--text-primary)' }}>
+                          <span style={{ color: incident.people_affected > 10 ? 'var(--color-critical)' : 'var(--text-primary)' }}>
                             {incident.people_affected}
                           </span>
                         ) : (
@@ -495,11 +478,19 @@ export default function AdminIncidents() {
                       </td>
 
                       <td>
-                        <Badge variant="priority" value={incident.priority} size="sm" />
+                        <Badge variant="priority" value={incident.priority} label={incident.priority_label} size="sm" />
                       </td>
 
                       <td>
-                        <Badge variant="status" value={incident.status} size="sm" />
+                        <Badge variant="status" value={incident.status} label={incident.status_label} size="sm" />
+                      </td>
+
+                      <td>
+                        {hasSla ? (
+                          <SlaChip incident={incident} size="sm" />
+                        ) : (
+                          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>—</span>
+                        )}
                       </td>
 
                       <td>
@@ -527,10 +518,9 @@ export default function AdminIncidents() {
             </Table>
           </div>
 
-          {/* Pagination Footer */}
           <div className="admin-incidents-pagination">
             <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-              Showing {total > 0 ? (page - 1) * limit + 1 : 0}–{Math.min(page * limit, total)} of {total} incidents
+              Showing {total > 0 ? (page - 1) * limit + 1 : 0}–{Math.min(page * limit, total)} of {total} issues
             </span>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -562,7 +552,6 @@ export default function AdminIncidents() {
         </Card>
       )}
 
-      {/* Detail Slide-out Drawer */}
       <IncidentDetailDrawer
         incidentId={selectedIncidentId}
         isOpen={drawerOpen}

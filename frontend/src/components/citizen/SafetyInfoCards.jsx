@@ -1,51 +1,51 @@
 import { Link } from 'react-router-dom';
-import { Shield, Umbrella, Car, Cross, Home, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Construction, Lightbulb, Droplets, Timer, ArrowRight } from 'lucide-react';
 
 export default function SafetyInfoCards() {
   const cards = [
     {
-      id: 'rain',
-      title: 'During Heavy Rain',
-      desc: 'Avoid low-lying areas and stay indoors.',
-      icon: Umbrella,
+      id: 'road',
+      title: 'Road & Pothole Hazards',
+      desc: 'Snap a clear daytime photo and pin the nearest junction or landmark.',
+      icon: Construction,
       tileClass: 'cyan',
     },
     {
-      id: 'travel',
-      title: 'While Travelling',
-      desc: 'Avoid flooded roads and follow official updates.',
-      icon: Car,
+      id: 'lighting',
+      title: 'Streetlight Outages',
+      desc: 'Include the pole number or cross-street to speed up electrical crew dispatch.',
+      icon: Lightbulb,
       tileClass: 'blue',
     },
     {
-      id: 'medical',
-      title: 'Medical Emergency',
-      desc: 'Provide accurate location and number of people affected.',
-      icon: Cross,
+      id: 'water',
+      title: 'Water & Drain Issues',
+      desc: 'Flag burst pipes or clogged stormwater grates early to prevent waterlogging.',
+      icon: Droplets,
       tileClass: 'teal',
     },
     {
-      id: 'shelter',
-      title: 'Need Shelter?',
-      desc: 'Check nearby shelter locations on the live map.',
-      icon: Home,
+      id: 'sla',
+      title: 'SLA Repair Timelines',
+      desc: 'Track repair crew assignment and target fix deadlines directly in My Reports.',
+      icon: Timer,
       tileClass: 'green',
     },
   ];
 
   return (
-    <section className="citizen-safety-card" aria-label="Emergency Safety Information">
+    <section className="citizen-safety-card" aria-label="Civic Reporting Guidelines">
       <div className="citizen-section-header">
         <div className="citizen-section-title-wrap">
           <span className="citizen-section-title">
-            <Shield size={15} strokeWidth={2.2} style={{ color: '#01AEFD' }} aria-hidden="true" />
-            Emergency Safety Information
+            <ShieldCheck size={15} strokeWidth={2.2} style={{ color: 'var(--primary)' }} aria-hidden="true" />
+            Civic Reporting Guidelines
           </span>
-          <span className="citizen-section-sub">Stay safe and follow these guidelines</span>
+          <span className="citizen-section-sub">Help municipal crews resolve ward issues faster</span>
         </div>
 
         <Link to="/citizen/resources" className="citizen-section-link">
-          <span>View all tips</span>
+          <span>City services &amp; helplines</span>
           <ArrowRight size={13} strokeWidth={2} aria-hidden="true" />
         </Link>
       </div>
@@ -69,4 +69,3 @@ export default function SafetyInfoCards() {
     </section>
   );
 }
-

@@ -7,23 +7,19 @@ import {
   Package,
 } from 'lucide-react';
 import api from '../../api';
+import { FEATURE_FLAGS } from '../../config/domain';
 import Skeleton from './Skeleton';
 import StatCard from './StatCard';
 
 /**
- * GlobalStatRow — 5-Card Tinted KPI Stat Row matching the reference design:
- * 1. Active Incidents (red tint): count, trend "▲ 12% vs prev. 24h" with color and arrow (no duplicate "from last 24h")
- * 2. People Affected (amber tint): ONE value only with caption "estimated" / "from public reports" (no hardcoded numbers)
- * 3. Response Teams (green tint): total, "on ground" count
- * 4. Shelters (blue tint): total, "nearby" count ONLY if location is granted, else "total available"
- * 5. Relief Supplies (purple tint): count of supply points, plus stock-level word (Low / Adequate / Good)
- *
- * All numbers fetched live from backend GET /citizen/stats/global (zero hardcoded numbers).
+ * GlobalStatRow — Tinted KPI Stat Row fetched from GET /citizen/stats/global.
  */
 export default function GlobalStatRow({ userCoords = null, className = '' }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [_error, setError] = useState(null);
+
+  const showLegacy = FEATURE_FLAGS.ENABLE_LEGACY_DISASTER_LAYERS;
 
   useEffect(() => {
     let cancelled = false;
@@ -53,7 +49,6 @@ export default function GlobalStatRow({ userCoords = null, className = '' }) {
 
     fetchStats();
 
-    // Auto-refresh metrics every 30s
     const timer = setInterval(fetchStats, 30000);
     return () => {
       cancelled = true;
@@ -62,9 +57,10 @@ export default function GlobalStatRow({ userCoords = null, className = '' }) {
   }, [userCoords?.latitude, userCoords?.longitude]);
 
   if (loading && !data) {
+    const skelCount = showLegacy ? 5 : 3;
     return (
-      <div className={`global-stat-row ${className}`} aria-label="Loading disaster metrics">
-        {[1, 2, 3, 4, 5].map((i) => (
+      <div className={`global-stat-row ${className}`} aria-label="Loading civic metrics">
+        {Array.from({ length: skelCount }).map((_, i) => (
           <div
             key={i}
             className="stat-card-tinted"
@@ -85,11 +81,6 @@ export default function GlobalStatRow({ userCoords = null, className = '' }) {
     );
   }
 
-  // Trend formatting:
-  // Compute (current - previous) / previous * 100.
-  // If previous is 0 or missing, show "New" or "-" instead of a percentage.
-  // Round to a whole number and clamp the display to a sensible range [-999, 999].
-  // Show it once as "▲ 12% vs prev. 24h" or "▼ 12% vs prev. 24h" with color and arrow.
   const formatTrend = () => {
     if (data?.incidents_current != null && data?.incidents_previous != null) {
       const cur = data.incidents_current;
@@ -98,17 +89,17 @@ export default function GlobalStatRow({ userCoords = null, className = '' }) {
         return {
           top: cur > 0 ? 'New' : '-',
           bottom: 'vs prev. 24h',
-          color: cur > 0 ? '#F04438' : 'var(--text-muted)',
+          color: cur > 0 ? 'var(--color-critical)' : 'var(--text-muted)',
         };
       }
       const rawPct = ((cur - prev) / prev) * 100;
       const rounded = Math.round(rawPct);
       const clamped = Math.max(-999, Math.min(999, rounded));
       if (clamped > 0) {
-        return { top: `▲ ${clamped}%`, bottom: 'vs prev. 24h', color: '#F04438' };
+        return { top: `▲ ${clamped}%`, bottom: 'vs prev. 24h', color: 'var(--color-critical)' };
       }
       if (clamped < 0) {
-        return { top: `▼ ${Math.abs(clamped)}%`, bottom: 'vs prev. 24h', color: '#22C55E' };
+        return { top: `▼ ${Math.abs(clamped)}%`, bottom: 'vs prev. 24h', color: 'var(--color-success)' };
       }
       return { top: '0%', bottom: 'vs prev. 24h', color: 'var(--text-muted)' };
     }
@@ -120,26 +111,23 @@ export default function GlobalStatRow({ userCoords = null, className = '' }) {
     const rounded = Math.round(trend);
     const clamped = Math.max(-999, Math.min(999, rounded));
     if (clamped > 0) {
-      return { top: `▲ ${clamped}%`, bottom: 'vs prev. 24h', color: '#F04438' };
+      return { top: `▲ ${clamped}%`, bottom: 'vs prev. 24h', color: 'var(--color-critical)' };
     }
     if (clamped < 0) {
-      return { top: `▼ ${Math.abs(clamped)}%`, bottom: 'vs prev. 24h', color: '#22C55E' };
+      return { top: `▼ ${Math.abs(clamped)}%`, bottom: 'vs prev. 24h', color: 'var(--color-success)' };
     }
     return { top: '0%', bottom: 'vs prev. 24h', color: 'var(--text-muted)' };
   };
 
   const trendCaption = formatTrend();
-
-  // Stock status word (Low / Adequate / Good)
   const stockWord = data?.stock_level_status || 'Adequate';
   const stockColor =
     stockWord === 'Good'
-      ? '#22C55E'
+      ? 'var(--color-success)'
       : stockWord === 'Low'
-      ? '#F04438'
-      : '#C084FC';
+      ? 'var(--color-critical)'
+      : 'var(--color-purple)';
 
-  // Location granted check for nearby shelters count
   const hasUserLocation = Boolean(
     userCoords?.latitude != null && userCoords?.longitude != null
   );
@@ -153,63 +141,69 @@ export default function GlobalStatRow({ userCoords = null, className = '' }) {
       : 'total available';
 
   return (
-    <section className={`global-stat-row ${className}`} aria-label="Live Operations KPI Metrics">
-      {/* 1. Active Incidents (Red Tint) */}
+    <section
+      className={`global-stat-row ${className}`}
+      style={!showLegacy ? { gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' } : undefined}
+      aria-label="Live Municipal Operations Metrics"
+    >
+      {/* 1. Active Issues */}
       <StatCard
         id="stat-card-active-incidents"
         variant="red"
         icon={AlertTriangle}
         value={data?.active_incidents ?? 0}
-        label="Active Incidents"
+        label="Active Issues"
         captionTop={trendCaption.top}
         captionBottom={trendCaption.bottom}
         captionTopColor={trendCaption.color}
       />
 
-      {/* 2. People Affected (Amber Tint) */}
+      {/* 2. Residents Impacted */}
       <StatCard
         id="stat-card-people-affected"
         variant="amber"
         icon={Users}
         value={(data?.people_affected ?? 0).toLocaleString()}
-        label="People Affected"
+        label="Residents Impacted"
         captionTop="estimated"
         captionBottom="from public reports"
       />
 
-      {/* 3. Response Teams (Green Tint) */}
+      {/* 3. Repair Crews */}
       <StatCard
         id="stat-card-response-teams"
         variant="green"
         icon={Truck}
         value={(data?.total_response_teams ?? 0).toLocaleString()}
-        label="Response Teams"
+        label="Repair Crews"
         captionTop={`${data?.teams_on_ground ?? 0}`}
-        captionBottom="on ground"
+        captionBottom="dispatched"
       />
 
-      {/* 4. Shelters (Blue Tint) */}
-      <StatCard
-        id="stat-card-shelters"
-        variant="blue"
-        icon={Home}
-        value={(data?.total_shelters ?? 0).toLocaleString()}
-        label="Shelters"
-        captionTop={sheltersCaptionTop}
-        captionBottom={sheltersCaptionBottom}
-      />
-
-      {/* 5. Relief Supplies (Purple Tint) */}
-      <StatCard
-        id="stat-card-relief-supplies"
-        variant="purple"
-        icon={Package}
-        value={(data?.total_supply_points ?? 0).toLocaleString()}
-        label="Relief Supplies"
-        captionTop={stockWord}
-        captionBottom="stock level"
-        captionTopColor={stockColor}
-      />
+      {/* Legacy Shelter & Supply cards gated behind feature flag */}
+      {showLegacy && (
+        <>
+          <StatCard
+            id="stat-card-shelters"
+            variant="blue"
+            icon={Home}
+            value={(data?.total_shelters ?? 0).toLocaleString()}
+            label="Shelters"
+            captionTop={sheltersCaptionTop}
+            captionBottom={sheltersCaptionBottom}
+          />
+          <StatCard
+            id="stat-card-relief-supplies"
+            variant="purple"
+            icon={Package}
+            value={(data?.total_supply_points ?? 0).toLocaleString()}
+            label="Relief Supplies"
+            captionTop={stockWord}
+            captionBottom="stock level"
+            captionTopColor={stockColor}
+          />
+        </>
+      )}
     </section>
   );
 }

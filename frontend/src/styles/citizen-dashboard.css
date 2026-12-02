@@ -1,22 +1,22 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Citizen Home Dashboard Styles
-   Exact Spec & Tokens: #0C1117 bg, #111C26 card, #243442 border, #01AEFD cyan
+   Citizen Home Dashboard Styles — CivicPulse Design System
+   Uses centralized tokens (--bg, --card, --border, --primary, --text)
    ═══════════════════════════════════════════════════════════════════ */
 
 .citizen-dashboard-container {
   max-width: 1440px;
   margin: 0 auto;
   padding: 16px 20px 48px;
-  background-color: #0C1117;
-  color: #F4F7FA;
+  background-color: var(--bg);
+  color: var(--text);
   min-height: calc(100vh - 56px);
 }
 
-/* Two-column layout: ~72% main, ~28% sidebar, 12-14px gap */
+/* Two-column layout: ~72% main, ~28% sidebar */
 .citizen-dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 72%) minmax(0, 28%);
-  gap: 12px;
+  gap: 14px;
   align-items: start;
 }
 
@@ -27,13 +27,7 @@
   }
 }
 
-.citizen-main-column {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-
+.citizen-main-column,
 .citizen-sidebar-column {
   display: flex;
   flex-direction: column;
@@ -43,8 +37,8 @@
 
 /* ── 1. Welcome Hero ────────────────────────────────────────────── */
 .citizen-hero-card {
-  background: #0D151D;
-  border: 1px solid #1C2A35;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 22px 24px;
   display: flex;
@@ -53,6 +47,7 @@
   gap: 20px;
   position: relative;
   overflow: hidden;
+  box-shadow: var(--shadow-sm);
 }
 
 .citizen-hero-left {
@@ -63,29 +58,29 @@
 .citizen-hero-title {
   font-size: 24px;
   font-weight: 700;
-  color: #F4F7FA;
+  color: var(--text);
   margin: 0 0 8px 0;
   letter-spacing: -0.02em;
   line-height: 1.25;
 }
 
 .citizen-hero-name {
-  color: #01AEFD;
+  color: var(--primary);
 }
 
 .citizen-hero-desc {
-  font-size: 13px;
-  color: #8997A5;
+  font-size: 13.5px;
+  color: var(--text-secondary);
   margin: 0 0 16px 0;
   line-height: 1.5;
-  max-width: 520px;
+  max-width: 540px;
 }
 
 .citizen-hero-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background-color: #01AEFD;
+  background-color: var(--primary);
   color: #FFFFFF;
   font-size: 13px;
   font-weight: 600;
@@ -94,35 +89,37 @@
   border: none;
   cursor: pointer;
   transition: background-color 150ms ease, box-shadow 150ms ease;
-  box-shadow: 0 2px 8px rgba(1, 174, 253, 0.25);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 26%, transparent);
 }
 
 .citizen-hero-btn:hover {
-  background-color: #22C7FF;
-  box-shadow: 0 4px 14px rgba(1, 174, 253, 0.35);
+  background-color: var(--primary-hover);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 34%, transparent);
 }
 
 .citizen-hero-btn:focus-visible {
-  outline: 2px solid #22C7FF;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
 .citizen-hero-right {
   flex-shrink: 0;
-  width: 270px;
-  height: 104px;
+  width: 240px;
+  height: 108px;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #1C2A35;
+  border: 1px solid var(--border);
   position: relative;
-  background: #111C26;
+  background: var(--card-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.citizen-hero-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
+@media (max-width: 640px) {
+  .citizen-hero-right {
+    display: none;
+  }
 }
 
 /* ── 2. Summary Cards (4 Cards Row) ─────────────────────────────── */
@@ -139,8 +136,8 @@
 }
 
 .citizen-summary-card {
-  background: #111C26;
-  border: 1px solid #1C2A35;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 14px 16px;
   display: flex;
@@ -149,16 +146,17 @@
   cursor: pointer;
   transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
   user-select: none;
+  box-shadow: var(--shadow-sm);
 }
 
 .citizen-summary-card:hover {
-  background: #14212C;
-  border-color: #243442;
+  background: var(--card-elevated);
+  border-color: var(--border-hover);
   transform: translateY(-1px);
 }
 
 .citizen-summary-card:focus-visible {
-  outline: 2px solid #01AEFD;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -179,27 +177,27 @@
 }
 
 .citizen-summary-icon-tile.blue {
-  background: rgba(1, 174, 253, 0.12);
-  color: #01AEFD;
-  border: 1px solid rgba(1, 174, 253, 0.25);
+  background: var(--tint-blue-icon-bg);
+  color: var(--tint-blue-icon);
+  border: 1px solid var(--tint-blue-border);
 }
 
 .citizen-summary-icon-tile.amber {
-  background: rgba(245, 158, 11, 0.12);
-  color: #F59E0B;
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  background: var(--tint-amber-icon-bg);
+  color: var(--tint-amber-icon);
+  border: 1px solid var(--tint-amber-border);
 }
 
 .citizen-summary-icon-tile.green {
-  background: rgba(52, 211, 153, 0.12);
-  color: #34D399;
-  border: 1px solid rgba(52, 211, 153, 0.25);
+  background: var(--tint-green-icon-bg);
+  color: var(--tint-green-icon);
+  border: 1px solid var(--tint-green-border);
 }
 
 .citizen-summary-icon-tile.purple {
-  background: rgba(168, 85, 247, 0.12);
-  color: #A855F7;
-  border: 1px solid rgba(168, 85, 247, 0.25);
+  background: var(--tint-purple-icon-bg);
+  color: var(--tint-purple-icon);
+  border: 1px solid var(--tint-purple-border);
 }
 
 .citizen-summary-details {
@@ -210,31 +208,31 @@
 .citizen-summary-value {
   font-size: 20px;
   font-weight: 700;
-  color: #F4F7FA;
+  color: var(--text);
   line-height: 1.15;
 }
 
 .citizen-summary-label {
   font-size: 12px;
   font-weight: 600;
-  color: #F4F7FA;
+  color: var(--text);
   margin-top: 2px;
 }
 
 .citizen-summary-sub {
   font-size: 10.5px;
-  color: #8997A5;
+  color: var(--text-muted);
   margin-top: 1px;
 }
 
 .citizen-summary-chevron {
-  color: #8997A5;
+  color: var(--text-muted);
   transition: transform 150ms ease, color 150ms ease;
   flex-shrink: 0;
 }
 
 .citizen-summary-card:hover .citizen-summary-chevron {
-  color: #F4F7FA;
+  color: var(--text);
   transform: translateX(2px);
 }
 
@@ -250,12 +248,13 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .citizen-section-title {
   font-size: 13.5px;
   font-weight: 600;
-  color: #F4F7FA;
+  color: var(--text);
   display: flex;
   align-items: center;
   gap: 7px;
@@ -263,13 +262,13 @@
 
 .citizen-section-sub {
   font-size: 11.5px;
-  color: #8997A5;
+  color: var(--text-muted);
 }
 
 .citizen-section-link {
   font-size: 11.5px;
   font-weight: 500;
-  color: #01AEFD;
+  color: var(--primary);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -279,7 +278,7 @@
 }
 
 .citizen-section-link:hover {
-  color: #22C7FF;
+  color: var(--primary-hover);
   text-decoration: underline;
 }
 
@@ -296,8 +295,8 @@
 }
 
 .citizen-action-card {
-  background: #111C26;
-  border: 1px solid #1C2A35;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px 14px;
   display: flex;
@@ -305,24 +304,25 @@
   justify-content: space-between;
   cursor: pointer;
   transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+  box-shadow: var(--shadow-sm);
 }
 
 .citizen-action-card:hover {
-  background: #14212C;
-  border-color: #243442;
+  background: var(--card-elevated);
+  border-color: var(--border-hover);
   transform: translateY(-1px);
 }
 
 .citizen-action-card.report-danger {
-  border-color: rgba(240, 68, 56, 0.3);
+  border-color: var(--tint-blue-border);
 }
 
 .citizen-action-card.report-danger:hover {
-  border-color: #F04438;
+  border-color: var(--primary);
 }
 
 .citizen-action-card:focus-visible {
-  outline: 2px solid #01AEFD;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -343,27 +343,27 @@
 }
 
 .citizen-action-icon-tile.red {
-  background: rgba(240, 68, 56, 0.12);
-  color: #F04438;
-  border: 1px solid rgba(240, 68, 56, 0.25);
+  background: var(--tint-amber-icon-bg);
+  color: var(--tint-amber-icon);
+  border: 1px solid var(--tint-amber-border);
 }
 
 .citizen-action-icon-tile.blue {
-  background: rgba(1, 174, 253, 0.12);
-  color: #01AEFD;
-  border: 1px solid rgba(1, 174, 253, 0.25);
+  background: var(--tint-blue-icon-bg);
+  color: var(--tint-blue-icon);
+  border: 1px solid var(--tint-blue-border);
 }
 
 .citizen-action-icon-tile.green {
-  background: rgba(52, 211, 153, 0.12);
-  color: #34D399;
-  border: 1px solid rgba(52, 211, 153, 0.25);
+  background: var(--tint-green-icon-bg);
+  color: var(--tint-green-icon);
+  border: 1px solid var(--tint-green-border);
 }
 
 .citizen-action-icon-tile.purple {
-  background: rgba(168, 85, 247, 0.12);
-  color: #A855F7;
-  border: 1px solid rgba(168, 85, 247, 0.25);
+  background: var(--tint-purple-icon-bg);
+  color: var(--tint-purple-icon);
+  border: 1px solid var(--tint-purple-border);
 }
 
 .citizen-action-info {
@@ -374,33 +374,34 @@
 .citizen-action-title {
   font-size: 12.5px;
   font-weight: 600;
-  color: #F4F7FA;
+  color: var(--text);
 }
 
 .citizen-action-desc {
   font-size: 10.5px;
-  color: #8997A5;
+  color: var(--text-muted);
   margin-top: 1px;
 }
 
 .citizen-action-chevron {
-  color: #8997A5;
+  color: var(--text-muted);
   transition: transform 150ms ease, color 150ms ease;
   flex-shrink: 0;
 }
 
 .citizen-action-card:hover .citizen-action-chevron {
-  color: #F4F7FA;
+  color: var(--text);
   transform: translateX(2px);
 }
 
-/* ── 4. Recent Requests Table ───────────────────────────────────── */
+/* ── 4. Recent Reports Table ────────────────────────────────────── */
 .citizen-table-card {
-  background: #111C26;
-  border: 1px solid #1C2A35;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 16px 18px;
   overflow: hidden;
+  box-shadow: var(--shadow-sm);
 }
 
 .citizen-table-wrapper {
@@ -422,9 +423,9 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #8997A5;
-  border-bottom: 1px solid #1C2A35;
-  background: #0D151D;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface-subdued);
   white-space: nowrap;
 }
 
@@ -440,8 +441,8 @@
 
 .citizen-table td {
   padding: 12px 12px;
-  border-bottom: 1px solid rgba(28, 42, 53, 0.6);
-  color: #B8C3CE;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
   vertical-align: middle;
   white-space: nowrap;
 }
@@ -451,13 +452,13 @@
 }
 
 .citizen-table tr:hover td {
-  background: rgba(20, 33, 44, 0.4);
+  background: var(--bg-surface-hover);
 }
 
 .citizen-table-id {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-weight: 500;
-  color: #F4F7FA;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--primary);
   font-size: 11.5px;
 }
 
@@ -466,7 +467,7 @@
   align-items: center;
   gap: 7px;
   font-weight: 500;
-  color: #F4F7FA;
+  color: var(--text);
 }
 
 .citizen-category-icon {
@@ -477,10 +478,10 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #B8C3CE;
+  color: var(--text-secondary);
 }
 
-/* Status & Priority Pills */
+/* Severity & Status Pills */
 .citizen-badge-pill {
   display: inline-flex;
   align-items: center;
@@ -493,51 +494,51 @@
 }
 
 .citizen-badge-pill.priority-critical {
-  background: rgba(240, 68, 56, 0.15);
-  border-color: rgba(240, 68, 56, 0.35);
-  color: #FCA5A5;
+  background: var(--pill-prio-critical-bg);
+  border-color: var(--pill-prio-critical-border);
+  color: var(--pill-prio-critical-text);
 }
 
 .citizen-badge-pill.priority-high {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.35);
-  color: #FCD34D;
+  background: var(--pill-prio-high-bg);
+  border-color: var(--pill-prio-high-border);
+  color: var(--pill-prio-high-text);
 }
 
 .citizen-badge-pill.priority-medium {
-  background: rgba(250, 204, 21, 0.15);
-  border-color: rgba(250, 204, 21, 0.35);
-  color: #FEF08A;
+  background: var(--pill-prio-medium-bg);
+  border-color: var(--pill-prio-medium-border);
+  color: var(--pill-prio-medium-text);
 }
 
 .citizen-badge-pill.priority-low {
-  background: rgba(52, 211, 153, 0.15);
-  border-color: rgba(52, 211, 153, 0.35);
-  color: #6EE7B7;
+  background: var(--pill-prio-low-bg);
+  border-color: var(--pill-prio-low-border);
+  color: var(--pill-prio-low-text);
 }
 
 .citizen-badge-pill.status-reported {
-  background: rgba(1, 174, 253, 0.14);
-  border-color: rgba(1, 174, 253, 0.35);
-  color: #7DD3FC;
+  background: var(--pill-status-reported-bg);
+  border-color: var(--pill-status-reported-border);
+  color: var(--pill-status-reported-text);
 }
 
 .citizen-badge-pill.status-under-review {
-  background: rgba(245, 158, 11, 0.14);
-  border-color: rgba(245, 158, 11, 0.35);
-  color: #FCD34D;
+  background: var(--pill-status-under_review-bg);
+  border-color: var(--pill-status-under_review-border);
+  color: var(--pill-status-under_review-text);
 }
 
 .citizen-badge-pill.status-in-progress {
-  background: rgba(52, 211, 153, 0.14);
-  border-color: rgba(52, 211, 153, 0.35);
-  color: #34D399;
+  background: var(--pill-status-in_progress-bg);
+  border-color: var(--pill-status-in_progress-border);
+  color: var(--pill-status-in_progress-text);
 }
 
 .citizen-badge-pill.status-resolved {
-  background: rgba(52, 211, 153, 0.14);
-  border-color: rgba(52, 211, 153, 0.35);
-  color: #34D399;
+  background: var(--pill-status-resolved-bg);
+  border-color: var(--pill-status-resolved-border);
+  color: var(--pill-status-resolved-text);
 }
 
 .citizen-view-action-btn {
@@ -545,28 +546,29 @@
   align-items: center;
   gap: 5px;
   background: transparent;
-  color: #01AEFD;
+  color: var(--primary);
   font-size: 11.5px;
   font-weight: 500;
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px solid #1C2A35;
+  border: 1px solid var(--border);
   cursor: pointer;
   transition: all 120ms ease;
 }
 
 .citizen-view-action-btn:hover {
-  background: rgba(1, 174, 253, 0.1);
-  border-color: #01AEFD;
-  color: #22C7FF;
+  background: var(--accent-subdued);
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
-/* ── 5. Emergency Safety Information ────────────────────────────── */
+/* ── 5. Civic Reporting Guidelines ──────────────────────────────── */
 .citizen-safety-card {
-  background: #111C26;
-  border: 1px solid #1C2A35;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
 }
 
 .citizen-safety-grid {
@@ -583,8 +585,8 @@
 }
 
 .citizen-safety-item {
-  background: #0D151D;
-  border: 1px solid #1C2A35;
+  background: var(--bg-surface-subdued);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
   display: flex;
@@ -594,7 +596,7 @@
 }
 
 .citizen-safety-item:hover {
-  border-color: #243442;
+  border-color: var(--border-hover);
 }
 
 .citizen-safety-icon-tile {
@@ -608,23 +610,23 @@
 }
 
 .citizen-safety-icon-tile.cyan {
-  background: rgba(14, 165, 233, 0.15);
-  color: #0EA5E9;
+  background: var(--tint-amber-icon-bg);
+  color: var(--tint-amber-icon);
 }
 
 .citizen-safety-icon-tile.blue {
-  background: rgba(1, 174, 253, 0.15);
-  color: #01AEFD;
+  background: var(--tint-blue-icon-bg);
+  color: var(--tint-blue-icon);
 }
 
 .citizen-safety-icon-tile.teal {
-  background: rgba(34, 199, 255, 0.15);
-  color: #22C7FF;
+  background: var(--tint-blue-icon-bg);
+  color: var(--primary);
 }
 
 .citizen-safety-icon-tile.green {
-  background: rgba(52, 211, 153, 0.15);
-  color: #34D399;
+  background: var(--tint-green-icon-bg);
+  color: var(--tint-green-icon);
 }
 
 .citizen-safety-content {
@@ -635,22 +637,23 @@
 .citizen-safety-title {
   font-size: 12px;
   font-weight: 600;
-  color: #F4F7FA;
+  color: var(--text);
   margin-bottom: 2px;
 }
 
 .citizen-safety-desc {
   font-size: 10.5px;
-  color: #8997A5;
+  color: var(--text-muted);
   line-height: 1.4;
 }
 
-/* ── 6. Sidebar: Live Incident Map Preview ───────────────────────── */
+/* ── 6. Sidebar: City Map Preview ───────────────────────────────── */
 .citizen-sidebar-card {
-  background: #111C26;
-  border: 1px solid #1C2A35;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
 }
 
 .citizen-sidebar-map-header {
@@ -667,10 +670,10 @@
   height: 240px;
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid #1C2A35;
+  border: 1px solid var(--border);
   margin-top: 10px;
   position: relative;
-  background: var(--bg, #0C1117);
+  background: var(--bg);
   cursor: pointer;
 }
 
@@ -682,34 +685,19 @@
   left: 0;
 }
 
-/* Map visual pins overlay */
-.citizen-map-pin {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-  z-index: 400;
-  transition: transform 150ms ease;
-}
-
-.citizen-map-pin:hover {
-  transform: translate(-50%, -50%) scale(1.15);
-}
-
 .citizen-map-label {
   position: absolute;
   font-size: 10.5px;
-  font-weight: 500;
-  color: #D1D5DB;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  font-weight: 600;
+  color: var(--text);
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
+  padding: 1px 5px;
+  border-radius: 4px;
   pointer-events: none;
   z-index: 401;
 }
 
-/* ── 7. Sidebar: Announcements ──────────────────────────────────── */
+/* ── 7. Sidebar: Notices ────────────────────────────────────────── */
 .citizen-announcement-list {
   display: flex;
   flex-direction: column;
@@ -718,8 +706,8 @@
 }
 
 .citizen-announcement-item {
-  background: #0D151D;
-  border: 1px solid #1C2A35;
+  background: var(--bg-surface-subdued);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 12px;
   display: flex;
@@ -730,7 +718,7 @@
 }
 
 .citizen-announcement-item:hover {
-  border-color: #243442;
+  border-color: var(--border-hover);
 }
 
 .citizen-announcement-icon-tile {
@@ -744,18 +732,18 @@
 }
 
 .citizen-announcement-icon-tile.amber {
-  background: rgba(245, 158, 11, 0.15);
-  color: #F59E0B;
+  background: var(--tint-amber-icon-bg);
+  color: var(--tint-amber-icon);
 }
 
 .citizen-announcement-icon-tile.blue {
-  background: rgba(1, 174, 253, 0.15);
-  color: #01AEFD;
+  background: var(--tint-blue-icon-bg);
+  color: var(--tint-blue-icon);
 }
 
 .citizen-announcement-icon-tile.green {
-  background: rgba(52, 211, 153, 0.15);
-  color: #34D399;
+  background: var(--tint-green-icon-bg);
+  color: var(--tint-green-icon);
 }
 
 .citizen-announcement-content {
@@ -774,7 +762,7 @@
 .citizen-announcement-title {
   font-size: 11.5px;
   font-weight: 600;
-  color: #F4F7FA;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -782,29 +770,30 @@
 
 .citizen-announcement-time {
   font-size: 9.5px;
-  color: #8997A5;
+  color: var(--text-muted);
   flex-shrink: 0;
   white-space: nowrap;
 }
 
 .citizen-announcement-desc {
   font-size: 10.5px;
-  color: #8997A5;
+  color: var(--text-secondary);
   line-height: 1.35;
   margin: 0;
 }
 
-/* ── 8. Sidebar: Immediate Help (112) ────────────────────────────── */
+/* ── 8. Sidebar: Municipal Helpline ─────────────────────────────── */
 .citizen-help-card {
-  background: #111C26;
-  border: 1px solid #1C2A35;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
 }
 
 .citizen-help-box {
-  background: linear-gradient(135deg, rgba(240, 68, 56, 0.18) 0%, rgba(185, 28, 28, 0.22) 100%);
-  border: 1px solid rgba(240, 68, 56, 0.35);
+  background: var(--tint-blue-bg);
+  border: 1px solid var(--tint-blue-border);
   border-radius: 8px;
   padding: 12px 14px;
   display: flex;
@@ -817,9 +806,9 @@
 }
 
 .citizen-help-box:hover {
-  border-color: #F04438;
-  background: linear-gradient(135deg, rgba(240, 68, 56, 0.25) 0%, rgba(185, 28, 28, 0.3) 100%);
+  border-color: var(--primary);
   transform: translateY(-1px);
+  text-decoration: none;
 }
 
 .citizen-help-left {
@@ -829,33 +818,33 @@
 }
 
 .citizen-help-icon-wrap {
-  color: #F04438;
+  color: var(--primary);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .citizen-help-number {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 800;
-  color: #FFFFFF;
+  color: var(--primary);
   line-height: 1;
 }
 
 .citizen-help-sub {
-  font-size: 10px;
-  color: #FCA5A5;
+  font-size: 10.5px;
+  color: var(--text-secondary);
   margin-top: 2px;
 }
 
 .citizen-help-chevron {
-  color: #FCA5A5;
+  color: var(--primary);
   flex-shrink: 0;
 }
 
 .citizen-help-disclaimer {
-  font-size: 10px;
-  color: #8997A5;
+  font-size: 10.5px;
+  color: var(--text-muted);
   margin-top: 8px;
   line-height: 1.35;
 }
@@ -864,7 +853,7 @@
 .citizen-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.75);
+  background: rgba(15, 23, 42, 0.55);
   backdrop-filter: blur(4px);
   z-index: 1000;
   display: flex;
@@ -874,14 +863,14 @@
 }
 
 .citizen-modal-card {
-  background: #111C26;
-  border: 1px solid #243442;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 12px;
   width: 100%;
   max-width: 580px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+  box-shadow: var(--shadow-lg);
   padding: 20px 24px;
 }
 
@@ -889,7 +878,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #1C2A35;
+  border-bottom: 1px solid var(--border);
   padding-bottom: 14px;
   margin-bottom: 16px;
 }
@@ -897,7 +886,7 @@
 .citizen-modal-close {
   background: transparent;
   border: none;
-  color: #8997A5;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 4px;
   border-radius: 4px;
@@ -907,6 +896,6 @@
 }
 
 .citizen-modal-close:hover {
-  color: #F4F7FA;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  background: var(--bg-surface-hover);
 }

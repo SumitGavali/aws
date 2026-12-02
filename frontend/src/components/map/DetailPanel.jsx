@@ -1,10 +1,10 @@
+import { useNavigate } from 'react-router-dom';
 import {
   X,
   MapPin,
   Clock,
   Phone,
   Mail,
-  User,
   Compass,
   ArrowRight,
   ShieldAlert,
@@ -15,12 +15,12 @@ import {
   HeartPulse,
   Package,
   Truck,
-  CheckCircle2,
-  ExternalLink,
 } from 'lucide-react';
 import { formatRelativeTime } from '../ui/Timeline';
+import { Badge, SlaChip } from '../ui';
 import IncidentImage from '../ui/IncidentImage';
 import NearbyResources from './NearbyResources';
+import { getCategoryLabel, getCategoryMeta } from '../../config/domain';
 
 export default function DetailPanel({
   selectedItem,
@@ -34,6 +34,8 @@ export default function DetailPanel({
   actionLoading,
   adminMode = false,
 }) {
+  const navigate = useNavigate();
+
   if (!selectedItem) {
     return (
       <aside className="map-right-panel is-empty" aria-label="No item selected">
@@ -41,9 +43,9 @@ export default function DetailPanel({
           <div className="panel-empty-icon-wrap" aria-hidden="true">
             <Compass size={28} strokeWidth={1.8} />
           </div>
-          <h3 className="panel-empty-title">Select an Incident or Resource</h3>
+          <h3 className="panel-empty-title">Select an Issue or Crew</h3>
           <p className="panel-empty-desc">
-            Click on any marker on the map or an item from the directory to inspect live status, exact coordinates, and emergency response actions.
+            Click any marker on the city map or an item from the directory to inspect live status, SLA progress, coordinates, and dispatch actions.
           </p>
         </div>
       </aside>
@@ -54,13 +56,12 @@ export default function DetailPanel({
   const isIncident = selectedType === 'own' || selectedType === 'public' || (!selectedType && selectedItem.category);
   const isPlace = selectedType === 'place' || Boolean(selectedItem.capacity !== undefined && selectedItem.type);
   const isTeam = selectedType === 'team' || Boolean(selectedItem.status && !selectedItem.category && !selectedItem.capacity);
-  const isZone = selectedType === 'zone' || Boolean(selectedItem.radius_meters);
 
-  const displayCode = selectedItem.public_code || (selectedItem.id ? `#DR-${selectedItem.id}` : 'RESOURCE');
+  const displayCode = selectedItem.public_code || (selectedItem.id ? `#CP-${selectedItem.id}` : 'CREW');
   const displayArea = selectedItem.address || selectedItem.location_text || selectedItem.displayArea || 'Pune Metro Area';
   const displayTime = selectedItem.created_at ? formatRelativeTime(selectedItem.created_at) : null;
-
-  const priorityClass = `priority-badge-${selectedItem.priority || 'medium'}`;
+  const catMeta = getCategoryMeta(selectedItem.category);
+  const CatIcon = catMeta.iconComponent;
 
   const isOwnIncident = Boolean(
     isAdmin ||
@@ -79,14 +80,13 @@ export default function DetailPanel({
       role="region"
       tabIndex={0}
     >
-      {/* 1. Top Media / Banner with close button */}
       {isIncident ? (
         <IncidentImage
           incident={selectedItem}
           isOwn={isOwnIncident}
           height={180}
           roundedCorners="top"
-          alt={`Scene view for ${displayCode}`}
+          alt={`Photo for ${displayCode}`}
         >
           <button
             type="button"
@@ -102,27 +102,19 @@ export default function DetailPanel({
         <div className="panel-resource-banner">
           <div className="panel-resource-banner-icon">
             {isPlace && selectedItem.type === 'hospital' ? (
-              <HeartPulse size={24} style={{ color: '#00BFFF' }} />
+              <HeartPulse size={24} style={{ color: '#0284C7' }} />
             ) : isPlace && selectedItem.type === 'shelter' ? (
-              <Home size={24} style={{ color: '#22C55E' }} />
+              <Home size={24} style={{ color: '#16A34A' }} />
             ) : isPlace ? (
-              <Package size={24} style={{ color: '#A855F7' }} />
+              <Package size={24} style={{ color: '#D97706' }} />
             ) : isTeam ? (
-              <Truck size={24} style={{ color: '#0EA5FF' }} />
+              <Truck size={24} style={{ color: 'var(--primary)' }} />
             ) : (
-              <ShieldAlert size={24} style={{ color: '#F04438' }} />
+              <ShieldAlert size={24} style={{ color: '#DC2626' }} />
             )}
           </div>
           <span className="panel-resource-banner-title">
-            {isPlace && selectedItem.type === 'hospital'
-              ? 'Emergency Medical Facility'
-              : isPlace && selectedItem.type === 'shelter'
-              ? 'Emergency Shelter Hub'
-              : isPlace && selectedItem.type === 'relief_supply'
-              ? 'Relief Supply Warehouse'
-              : isTeam
-              ? 'Dispatched Response Team'
-              : 'Emergency Zone'}
+            {isTeam ? 'Municipal Repair Crew' : 'Civic Resource'}
           </span>
           <button
             type="button"
@@ -137,56 +129,53 @@ export default function DetailPanel({
       )}
 
       <div className="panel-scroll-content">
-        {/* 2. Header Row */}
-        <div className="panel-meta-row">
+        <div className="panel-meta-row" style={{ flexWrap: 'wrap' }}>
           <div className="panel-id-group">
             {isIncident ? (
-              <AlertTriangle size={15} className="panel-warning-icon" aria-hidden="true" />
-            ) : isPlace ? (
-              <Home size={15} style={{ color: 'var(--color-success)' }} />
+              <CatIcon size={15} style={{ color: catMeta.color }} aria-hidden="true" />
             ) : isTeam ? (
-              <Truck size={15} style={{ color: 'var(--accent-primary)' }} />
+              <Truck size={15} style={{ color: 'var(--primary)' }} />
             ) : (
-              <ShieldAlert size={15} style={{ color: 'var(--color-critical)' }} />
+              <AlertTriangle size={15} style={{ color: 'var(--color-critical)' }} />
             )}
             <span className="panel-id-text">{displayCode}</span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {selectedItem.priority && (
-              <span className={`priority-badge-pill ${priorityClass}`}>
-                {selectedItem.priority.toUpperCase()}
-              </span>
+              <Badge variant="priority" value={selectedItem.priority} label={selectedItem.priority_label} size="sm" />
             )}
             {selectedItem.status && (
-              <span
-                style={{
-                  fontSize: 10.5,
-                  fontWeight: 600,
-                  textTransform: 'uppercase',
-                  padding: '2px 7px',
-                  borderRadius: 999,
-                  background: selectedItem.status === 'resolved' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(1, 174, 253, 0.15)',
-                  color: selectedItem.status === 'resolved' ? '#22C55E' : '#22C7FF',
-                  border: `1px solid ${selectedItem.status === 'resolved' ? 'rgba(34, 197, 94, 0.3)' : 'rgba(1, 174, 253, 0.3)'}`,
-                }}
-              >
-                {selectedItem.status.replace(/_/g, ' ')}
-              </span>
+              <Badge variant="status" value={selectedItem.status} label={selectedItem.status_label} size="sm" />
             )}
+            {isIncident && <SlaChip incident={selectedItem} size="sm" />}
           </div>
         </div>
 
-        {/* 3. Title */}
         <h2 className="panel-item-title">
           {selectedItem.name ||
             selectedItem.title ||
             selectedItem.description ||
             selectedItem.headline ||
-            `${(selectedItem.category || 'Incident').replace(/_/g, ' ').toUpperCase()} Incident`}
+            getCategoryLabel(selectedItem.category, selectedItem.category_label)}
         </h2>
 
-        {/* 4. Location row */}
+        {/* Repair Crew optional ward / skills */}
+        {isTeam && (selectedItem.ward || (Array.isArray(selectedItem.skills) && selectedItem.skills.length > 0)) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {selectedItem.ward && (
+              <span className="ui-badge ui-badge-sm" style={{ background: 'var(--accent-subdued)', color: 'var(--primary)' }}>
+                Ward: {selectedItem.ward}
+              </span>
+            )}
+            {(selectedItem.skills || []).map((sk) => (
+              <span key={sk} className="ui-badge ui-badge-sm" style={{ background: 'var(--bg-surface-subdued)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>
+                {sk.replace(/_/g, ' ')}
+              </span>
+            ))}
+          </div>
+        )}
+
         <div className="panel-location-row">
           <div className="panel-location-left">
             <MapPin size={14} className="panel-pin-icon" />
@@ -197,7 +186,6 @@ export default function DetailPanel({
           )}
         </div>
 
-        {/* Exact Coordinates for Admin */}
         {isAdmin && lat != null && lon != null && (
           <div style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginTop: -6, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
             <span>Exact GPS:</span>
@@ -205,13 +193,12 @@ export default function DetailPanel({
           </div>
         )}
         {isAdmin && isIncident && (lat == null || lon == null) && (
-          <div style={{ fontSize: 11, color: '#F59E0B', marginTop: -6, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontSize: 11, color: 'var(--amber-accent)', marginTop: -6, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
             <AlertTriangle size={12} />
-            <span>No coordinates, location unknown</span>
+            <span>No coordinates provided</span>
           </div>
         )}
 
-        {/* 5. Reported Time */}
         {displayTime && (
           <div className="panel-time-row">
             <Clock size={13} className="panel-clock-icon" />
@@ -219,9 +206,8 @@ export default function DetailPanel({
           </div>
         )}
 
-        {/* Reporter contact information for Admin */}
         {isAdmin && selectedItem.reporter && (
-          <div style={{ marginTop: 10, padding: '10px 12px', background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 8 }}>
+          <div style={{ marginTop: 10, padding: '10px 12px', background: 'var(--bg-surface-subdued)', border: '1px solid var(--border-default)', borderRadius: 8 }}>
             <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 4 }}>
               Reporter Contact
             </div>
@@ -231,7 +217,7 @@ export default function DetailPanel({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4, fontSize: 11.5, color: 'var(--text-secondary)' }}>
               {selectedItem.reporter.phone && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Phone size={12} color="var(--accent-primary)" />
+                  <Phone size={12} color="var(--primary)" />
                   <a href={`tel:${selectedItem.reporter.phone}`} style={{ color: 'var(--text-primary)', textDecoration: 'none' }}>
                     {selectedItem.reporter.phone}
                   </a>
@@ -239,7 +225,7 @@ export default function DetailPanel({
               )}
               {selectedItem.reporter.email && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Mail size={12} color="var(--accent-primary)" />
+                  <Mail size={12} color="var(--primary)" />
                   <a href={`mailto:${selectedItem.reporter.email}`} style={{ color: 'var(--text-primary)', textDecoration: 'none' }}>
                     {selectedItem.reporter.email}
                   </a>
@@ -249,15 +235,14 @@ export default function DetailPanel({
           </div>
         )}
 
-        {/* Assigned Response Teams for Admin */}
         {isAdmin && selectedItem.assigned_teams && selectedItem.assigned_teams.length > 0 && (
-          <div style={{ marginTop: 10, padding: '10px 12px', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.25)', borderRadius: 8 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', color: '#10B981', marginBottom: 4 }}>
-              Assigned Response Teams
+          <div style={{ marginTop: 10, padding: '10px 12px', background: 'var(--tint-green-bg)', border: '1px solid var(--tint-green-border)', borderRadius: 8 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', color: 'var(--color-success)', marginBottom: 4 }}>
+              Assigned Repair Crews
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {selectedItem.assigned_teams.map((tm, idx) => (
-                <span key={idx} style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-primary)', background: 'rgba(255, 255, 255, 0.05)', padding: '2px 8px', borderRadius: 4 }}>
+                <span key={idx} style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-primary)', background: 'var(--bg-surface)', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--border)' }}>
                   {tm}
                 </span>
               ))}
@@ -265,32 +250,27 @@ export default function DetailPanel({
           </div>
         )}
 
-        {/* 6. View full details button */}
-        {isIncident && (
+        {isIncident && (isAdmin || selectedItem.isOwn) && (
           <button
             type="button"
             className="panel-view-full-btn"
             style={{ marginTop: 12 }}
             onClick={() => {
               if (isAdmin) {
-                window.location.href = `/admin/incidents?selectedId=${selectedItem.id}`;
-              } else if (selectedItem.isOwn) {
-                window.location.href = `/citizen/requests`;
+                navigate(`/admin/incidents?selectedId=${selectedItem.id}`);
               } else {
-                window.alert(`Viewing summary for incident ${displayCode}`);
+                navigate(`/citizen/requests?id=${selectedItem.id}`);
               }
             }}
-            aria-label={`View full details for incident ${displayCode}`}
+            aria-label={`View full details for issue ${displayCode}`}
           >
-            <span>{isAdmin ? 'Manage in Incident Management' : 'View full details'}</span>
+            <span>{isAdmin ? 'Manage in Issues' : 'Open in My Reports'}</span>
             <ArrowRight size={16} />
           </button>
         )}
 
-        {/* Divider */}
         <div className="panel-horizontal-divider" />
 
-        {/* 7. Quick actions */}
         <div className="panel-section-wrap">
           <h3 className="panel-section-title">Quick actions</h3>
           {isAdmin && isIncident ? (
@@ -300,52 +280,52 @@ export default function DetailPanel({
                 className="panel-admin-action-btn primary"
                 onClick={() => onMarkResponding(selectedItem.id)}
                 disabled={actionLoading || selectedItem.status === 'in_progress'}
-                aria-label="Mark incident as responding"
+                aria-label="Mark repair in progress"
               >
                 <UserCheck size={14} />
-                <span>{selectedItem.status === 'in_progress' ? 'Responding' : 'Mark as responding'}</span>
+                <span>{selectedItem.status === 'in_progress' ? 'Repair In Progress' : 'Mark Repair In Progress'}</span>
               </button>
               <button
                 type="button"
                 className="panel-admin-action-btn secondary"
                 onClick={() => onAssignTeam(selectedItem.id)}
                 disabled={actionLoading}
-                aria-label="Assign emergency team"
+                aria-label="Assign repair crew"
               >
                 <Users size={14} />
-                <span>Assign team</span>
+                <span>Assign Repair Crew</span>
               </button>
             </div>
           ) : (
             <div className="panel-actions-grid">
+              {lat != null && lon != null && (
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="panel-action-btn"
+                  aria-label="Open maps for directions"
+                >
+                  <Compass size={15} />
+                  <span>Get directions</span>
+                </a>
+              )}
               <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`}
-                target="_blank"
-                rel="noopener noreferrer"
+                href="tel:18001030222"
                 className="panel-action-btn"
-                aria-label="Open maps for directions"
-              >
-                <Compass size={15} />
-                <span>Get directions</span>
-              </a>
-              <a
-                href="tel:112"
-                className="panel-action-btn"
-                aria-label="Emergency call 112"
+                aria-label="Call Municipal Civic Care 1800-103-0222"
               >
                 <Phone size={15} />
-                <span>Call 112</span>
+                <span>Call Civic Helpline</span>
               </a>
             </div>
           )}
         </div>
 
-        {/* Divider */}
         <div className="panel-horizontal-divider" />
 
-        {/* 8. "Nearby resources (within 5 km)" Section */}
         <div className="panel-section-wrap">
-          <h3 className="panel-section-title">Nearby resources (within 5 km)</h3>
+          <h3 className="panel-section-title">Nearby repair crews (within 5 km)</h3>
           <NearbyResources resources={nearbyResources} />
         </div>
       </div>

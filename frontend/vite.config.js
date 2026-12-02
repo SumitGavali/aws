@@ -15,6 +15,7 @@ export default defineConfig({
       '/response-teams': 'http://localhost:8000',
       '/teams': 'http://localhost:8000',
       '/resources': 'http://localhost:8000',
+      '/stats': 'http://localhost:8000',
       '/admin': {
         target: 'http://localhost:8000',
         bypass: (req) => {

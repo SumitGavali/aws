@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { renderToString } from 'react-dom/server';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster';
@@ -9,14 +9,10 @@ import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import {
   MapPin,
   Search,
-  Filter,
   Compass,
   AlertTriangle,
-  LifeBuoy,
   HeartPulse,
   Home,
-  HelpCircle,
-  Users,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -24,43 +20,40 @@ import {
   List,
   Map as MapIcon,
   RotateCcw,
-  CheckCircle2,
   Clock,
-  Eye,
   Info,
-  Building,
-  Activity,
   Package,
   Truck,
   Layers,
-  Waves,
-  Flame,
-  Shield,
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
-  Badge,
   Button,
   Card,
-  Input,
-  Select,
-  EmptyState,
-  SkeletonStatCard,
   GlobalStatRow,
   ErrorBoundary,
-  formatRelativeTime,
 } from '../components/ui';
+import {
+  CATEGORY_LIST,
+  FEATURE_FLAGS,
+  STATUS_LABELS,
+  SEVERITY_LABELS,
+  SEVERITY_COLORS,
+  getCategoryMeta,
+  getCategoryLabel,
+  getSeverityLabel,
+  normalizeCategoryKey,
+  isSlaBreached,
+} from '../config/domain';
 
 import MapLegend from '../components/map/MapLegend';
 import IncidentCard from '../components/map/IncidentCard';
 import DetailPanel from '../components/map/DetailPanel';
-import NearbyResources from '../components/map/NearbyResources';
 import AppTileLayer from '../components/map/AppTileLayer';
 import AssignTeamModal from '../components/admin/AssignTeamModal';
 
-// ── Haversine Distance Formula (km) ────────────────────────────
 function haversineKm(lat1, lon1, lat2, lon2) {
   if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
   const R = 6371;
@@ -76,62 +69,30 @@ function haversineKm(lat1, lon1, lat2, lon2) {
   return Math.round(R * c * 10) / 10;
 }
 
-// ── Fallback Pune Demo Data (Used ONLY if citizen API returns empty) ────
-const DEMO_PUNE_TEAMS = [
-  { id: 901, name: 'Rescue Team Alpha', approx_latitude: 18.5284, approx_longitude: 73.8465, status: 'busy', isDemo: true },
-  { id: 902, name: 'Medical Response Bravo', approx_latitude: 18.5520, approx_longitude: 73.8010, status: 'busy', isDemo: true },
-  { id: 903, name: 'Disaster Relief Charlie', approx_latitude: 18.5080, approx_longitude: 73.8290, status: 'available', isDemo: true },
+const DEMO_PUNE_CREWS = [
+  { id: 901, name: 'Road & Civil Crew Alpha', approx_latitude: 18.5284, approx_longitude: 73.8465, status: 'busy', ward: 'Shivajinagar', isDemo: true },
+  { id: 902, name: 'Electrical & Lighting Bravo', approx_latitude: 18.5520, approx_longitude: 73.8010, status: 'busy', ward: 'Aundh', isDemo: true },
+  { id: 903, name: 'Sanitation & Drainage Charlie', approx_latitude: 18.5080, approx_longitude: 73.8290, status: 'available', ward: 'Kothrud', isDemo: true },
 ];
 
 const DEMO_PUNE_DEPOTS = [
-  { id: 801, type: 'relief_supply', name: 'Kothrud Relief Depot', latitude: 18.5020, longitude: 73.8150, capacity: 500, available: true, isDemo: true },
-  { id: 802, type: 'relief_supply', name: 'Baner Emergency Stockpile', latitude: 18.5590, longitude: 73.7860, capacity: 250, available: true, isDemo: true },
+  { id: 801, type: 'relief_supply', name: 'Kothrud Supply Depot', latitude: 18.5020, longitude: 73.8150, capacity: 500, available: true, isDemo: true },
+  { id: 802, type: 'relief_supply', name: 'Baner Maintenance Yard', latitude: 18.5590, longitude: 73.7860, capacity: 250, available: true, isDemo: true },
 ];
-
-// ── Category Icon & Color Mappings ─────────────────────────────
-const CATEGORY_ICONS = {
-  rescue: AlertTriangle,
-  waterlogging: Waves,
-  flood: Waves,
-  medical: HeartPulse,
-  food_water: Users,
-  shelter: Home,
-  other: AlertTriangle,
-};
-
-const CATEGORY_COLORS = {
-  rescue: '#F04438',
-  waterlogging: '#F59E0B',
-  flood: '#F59E0B',
-  medical: '#00BFFF',
-  food_water: '#F59E0B',
-  shelter: '#22C55E',
-  other: '#01AEFD',
-};
-
-// ── Priority Colors for Admin Map ──────────────────────────────
-const PRIORITY_COLORS = {
-  critical: '#F04438',
-  high: '#F59E0B',
-  medium: '#FACC15',
-  low: '#01AEFD',
-  pending: '#64748B',
-  under_review: '#64748B',
-};
 
 const ITEMS_PER_PAGE = 6;
 
 export default function LiveMap({ adminMode: propAdminMode }) {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
+
+  const showLegacyLayers = FEATURE_FLAGS.ENABLE_LEGACY_DISASTER_LAYERS;
 
   const isAdminMode = propAdminMode !== undefined
     ? propAdminMode
     : (location.pathname.startsWith('/admin') || (user?.role === 'admin' && location.pathname.includes('/admin')));
 
-  // ── Data State ────────────────────────────────────────────────
   const [publicData, setPublicData] = useState({
     incidents: [],
     places: [],
@@ -144,43 +105,37 @@ export default function LiveMap({ adminMode: propAdminMode }) {
   const [lastUpdated, setLastUpdated] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
-  // ── Filter State ──────────────────────────────────────────────
   const [selectedCategory, setSelectedCategory] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPriority, setSelectedPriority] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [page, setPage] = useState(1);
 
-  // ── Map Display & Layer State ─────────────────────────────────
-  const [tileType, setTileType] = useState('map'); // 'map' | 'satellite'
+  const [tileType, setTileType] = useState('map');
 
   const [layers, setLayers] = useState({
     incidents: true,
-    shelters: true,
-    hospitals: true,
+    shelters: showLegacyLayers,
+    hospitals: showLegacyLayers,
     teams: true,
-    supplies: true,
-    zones: true,
+    supplies: showLegacyLayers,
+    zones: showLegacyLayers,
   });
   const [showLegend, setShowLegend] = useState(true);
   const [showLayersDropdown, setShowLayersDropdown] = useState(false);
 
-  // ── Selection & GPS State ─────────────────────────────────────
-  const [selectedItem, setSelectedItem] = useState(null); // incident, place, team, or zone
-  const [selectedType, setSelectedType] = useState(null); // 'own' | 'public' | 'place' | 'zone' | 'team'
-  const [userLocation, setUserLocation] = useState(null); // { lat, lon }
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [selectedType, setSelectedType] = useState(null);
+  const [userLocation, setUserLocation] = useState(null);
   const [locating, setLocating] = useState(false);
 
-  // ── Assign Team Modal State (Admin) ───────────────────────────
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [assignIncidentId, setAssignIncidentId] = useState(null);
   const [assignIncidentCode, setAssignIncidentCode] = useState(null);
 
-  // Responsive Drawer & Mobile View State
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
-  const [mobileTab, setMobileTab] = useState('map'); // 'map' | 'list'
+  const [mobileTab, setMobileTab] = useState('map');
 
-  // Leaflet references
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const [mapInstance, setMapInstance] = useState(null);
@@ -188,17 +143,17 @@ export default function LiveMap({ adminMode: propAdminMode }) {
   const zonesGroupRef = useRef(null);
   const markersByItemKeyRef = useRef(new Map());
 
-  // ── Track Whether Demo Data is Actively Shown (Citizen only) ──
   const isUsingDemoTeams = useMemo(() => {
     return (!isAdminMode && (!publicData.teams || publicData.teams.length === 0));
   }, [publicData.teams, isAdminMode]);
 
   const activeTeams = useMemo(() => {
     if (publicData.teams && publicData.teams.length > 0) return publicData.teams;
-    return isAdminMode ? [] : DEMO_PUNE_TEAMS;
+    return isAdminMode ? [] : DEMO_PUNE_CREWS;
   }, [publicData.teams, isAdminMode]);
 
   const activePlaces = useMemo(() => {
+    if (!showLegacyLayers) return [];
     const list = [...(publicData.places || [])];
     if (!isAdminMode) {
       const hasSupply = list.some((p) => p.type === 'relief_supply');
@@ -207,15 +162,13 @@ export default function LiveMap({ adminMode: propAdminMode }) {
       }
     }
     return list;
-  }, [publicData.places, isAdminMode]);
+  }, [publicData.places, isAdminMode, showLegacyLayers]);
 
-  // ── Fetch Map & Incident Data ─────────────────────────────────
   const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       if (isAdminMode) {
-        // Admin-only endpoint with exact coordinates and full details
         const params = new URLSearchParams();
         if (selectedCategory) params.set('category', selectedCategory);
         if (selectedPriority) params.set('priority', selectedPriority);
@@ -233,7 +186,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
         });
         setMyIncidents([]);
       } else {
-        // Public citizen endpoint
         const pubRes = await api.get('/map/public');
         setPublicData({
           incidents: Array.isArray(pubRes?.incidents) ? pubRes.incidents : [],
@@ -260,8 +212,8 @@ export default function LiveMap({ adminMode: propAdminMode }) {
       );
     } catch (err) {
       console.error('[MAP] Error loading map data:', err);
-      setError(err.message || 'Failed to load live map data.');
-      toast.error(err.message || 'Failed to load live map data.');
+      setError(err.message || 'Failed to load city map data.');
+      toast.error(err.message || 'Failed to load city map data.');
     } finally {
       setLoading(false);
     }
@@ -269,27 +221,25 @@ export default function LiveMap({ adminMode: propAdminMode }) {
 
   useEffect(() => {
     fetchData();
-    // Poll every 30 seconds for real-time updates
     const pollInterval = setInterval(fetchData, 30000);
     return () => clearInterval(pollInterval);
   }, [fetchData]);
 
-  // ── Unified Incidents ─────────────────────────────────────────
   const myIncidentIds = useMemo(() => new Set((myIncidents || []).map((i) => i.id)), [myIncidents]);
 
   const allIncidents = useMemo(() => {
     if (isAdminMode) {
-      // Admin sees exact coordinates and complete info
       return (publicData?.incidents || []).map((inc) => {
         const lat = typeof inc.latitude === 'number' ? inc.latitude : parseFloat(inc.latitude);
         const lon = typeof inc.longitude === 'number' ? inc.longitude : parseFloat(inc.longitude);
+        const catLabel = getCategoryLabel(inc.category, inc.category_label);
         return {
           ...inc,
           isOwn: false,
           displayLat: !isNaN(lat) ? lat : null,
           displayLon: !isNaN(lon) ? lon : null,
-          displayArea: inc.address || inc.location_text || 'Exact Pune Coordinates',
-          headline: inc.description || `${(inc.category || 'Incident').replace(/_/g, ' ')} emergency`,
+          displayArea: inc.address || inc.location_text || 'Exact Coordinates',
+          headline: inc.description || `${catLabel} issue`,
         };
       });
     }
@@ -298,13 +248,14 @@ export default function LiveMap({ adminMode: propAdminMode }) {
     (myIncidents || []).forEach((inc) => {
       const lat = typeof inc.latitude === 'number' ? inc.latitude : parseFloat(inc.latitude);
       const lon = typeof inc.longitude === 'number' ? inc.longitude : parseFloat(inc.longitude);
+      const catLabel = getCategoryLabel(inc.category, inc.category_label);
       list.push({
         ...inc,
         isOwn: true,
         displayLat: !isNaN(lat) ? lat : null,
         displayLon: !isNaN(lon) ? lon : null,
         displayArea: inc.location_text || inc.address || 'Reported Location',
-        headline: inc.title || inc.description || 'Emergency incident',
+        headline: inc.title || inc.description || `${catLabel} issue`,
       });
     });
 
@@ -312,13 +263,14 @@ export default function LiveMap({ adminMode: propAdminMode }) {
       if (!myIncidentIds.has(inc.id)) {
         const lat = typeof inc.approx_latitude === 'number' ? inc.approx_latitude : parseFloat(inc.approx_latitude);
         const lon = typeof inc.approx_longitude === 'number' ? inc.approx_longitude : parseFloat(inc.approx_longitude);
+        const catLabel = getCategoryLabel(inc.category, inc.category_label);
         list.push({
           ...inc,
           isOwn: false,
           displayLat: !isNaN(lat) ? lat : null,
           displayLon: !isNaN(lon) ? lon : null,
           displayArea: inc.general_area || 'Pune Metro Area',
-          headline: `${(inc.category || 'Incident').replace('_', ' ')} emergency`,
+          headline: `${catLabel} reported`,
         });
       }
     });
@@ -328,14 +280,14 @@ export default function LiveMap({ adminMode: propAdminMode }) {
 
   const filteredIncidents = useMemo(() => {
     return allIncidents.filter((item) => {
-      if (selectedCategory && item.category !== selectedCategory) return false;
-      if (selectedPriority && item.priority !== selectedPriority) return false;
-      if (selectedStatus && item.status !== selectedStatus) return false;
+      if (selectedCategory && normalizeCategoryKey(item.category) !== selectedCategory) return false;
+      if (selectedPriority && (item.priority || '').toLowerCase() !== selectedPriority) return false;
+      if (selectedStatus && (item.status || '').toLowerCase() !== selectedStatus) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const code = (item.public_code || '').toLowerCase();
         const area = (item.displayArea || '').toLowerCase();
-        const cat = (item.category || '').toLowerCase();
+        const cat = getCategoryLabel(item.category, item.category_label).toLowerCase();
         const title = (item.headline || '').toLowerCase();
         const desc = (item.description || '').toLowerCase();
         if (!code.includes(q) && !area.includes(q) && !cat.includes(q) && !title.includes(q) && !desc.includes(q)) {
@@ -357,7 +309,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
     return filteredIncidents.slice(offset, offset + ITEMS_PER_PAGE);
   }, [filteredIncidents, page]);
 
-  // Set default selected incident on load if none selected
   useEffect(() => {
     if (!selectedItem && filteredIncidents.length > 0) {
       setSelectedItem(filteredIncidents[0]);
@@ -365,7 +316,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
     }
   }, [filteredIncidents, selectedItem]);
 
-  // ── Nearby Resources within 5 km ──────────────────────────────
   const referenceCoords = useMemo(() => {
     if (selectedItem?.displayLat != null && selectedItem?.displayLon != null) {
       return { lat: selectedItem.displayLat, lon: selectedItem.displayLon };
@@ -374,13 +324,13 @@ export default function LiveMap({ adminMode: propAdminMode }) {
       return { lat: selectedItem.latitude, lon: selectedItem.longitude };
     }
     if (userLocation) return userLocation;
-    return { lat: 18.5204, lon: 73.8567 }; // Central Pune fallback
+    return { lat: 18.5204, lon: 73.8567 };
   }, [selectedItem, userLocation]);
 
   const nearbyResources5km = useMemo(() => {
     if (!referenceCoords) return [];
     const pool = [
-      ...activePlaces.map((p) => ({ ...p, kind: 'place' })),
+      ...(showLegacyLayers ? activePlaces.map((p) => ({ ...p, kind: 'place' })) : []),
       ...activeTeams.map((t) => ({
         ...t,
         type: 'team',
@@ -407,9 +357,8 @@ export default function LiveMap({ adminMode: propAdminMode }) {
     const within5 = withDist.filter((p) => p.distance_km <= 5.0);
     if (within5.length > 0) return within5.slice(0, 5);
     return withDist.slice(0, 3);
-  }, [referenceCoords, activePlaces, activeTeams]);
+  }, [referenceCoords, activePlaces, activeTeams, showLegacyLayers]);
 
-  // Distance from user to selected incident
   const incidentDistanceKm = useMemo(() => {
     if (!userLocation || !selectedItem) return null;
     const targetLat = selectedItem.displayLat ?? selectedItem.latitude;
@@ -440,10 +389,8 @@ export default function LiveMap({ adminMode: propAdminMode }) {
       L.control.zoom({ position: 'bottomright' }).addTo(map);
       L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
 
-      // Group for hazard zones
       zonesGroupRef.current = L.layerGroup().addTo(map);
 
-      // Marker Cluster Group with custom dark cluster badge
       const clusterGroup = L.markerClusterGroup({
         showCoverageOnHover: false,
         maxClusterRadius: 38,
@@ -483,12 +430,12 @@ export default function LiveMap({ adminMode: propAdminMode }) {
     };
   }, []);
 
-  // ── Render Affected Zones (Hazard Circles) ────────────────────
+  // ── Legacy Affected Zones (Gated behind feature flag) ─────────
   useEffect(() => {
     if (!mapInstanceRef.current || !zonesGroupRef.current) return;
     zonesGroupRef.current.clearLayers();
 
-    if (!layers.zones) return;
+    if (!showLegacyLayers || !layers.zones) return;
 
     (publicData?.affected_zones || []).forEach((zone) => {
       const zLat = typeof zone.center_latitude === 'number' ? zone.center_latitude : parseFloat(zone.center_latitude);
@@ -497,8 +444,8 @@ export default function LiveMap({ adminMode: propAdminMode }) {
 
       const circle = L.circle([zLat, zLon], {
         radius: zone.radius_meters || 1600,
-        color: '#F04438',
-        fillColor: '#F04438',
+        color: '#DC2626',
+        fillColor: '#DC2626',
         fillOpacity: 0.12,
         weight: 2,
         dashArray: '6, 6',
@@ -508,27 +455,12 @@ export default function LiveMap({ adminMode: propAdminMode }) {
         <div class="zone-popup-card">
           <span class="zone-popup-title">${zone.name}</span>
           <span class="zone-popup-desc">${zone.description || ''}</span>
-          <span class="zone-popup-radius">Radius: ${((zone.radius_meters || 1600) / 1000).toFixed(1)} km</span>
         </div>
-      `, {
-        className: 'custom-dark-popup',
-      });
-
-      circle.on('click', () => {
-        setSelectedItem({
-          ...zone,
-          displayLat: zLat,
-          displayLon: zLon,
-          displayArea: 'Pune Affected Basin',
-          headline: zone.name,
-          priority: zone.severity || 'high',
-        });
-        setSelectedType('zone');
-      });
+      `, { className: 'custom-dark-popup' });
 
       zonesGroupRef.current.addLayer(circle);
     });
-  }, [publicData?.affected_zones, layers.zones]);
+  }, [publicData?.affected_zones, layers.zones, showLegacyLayers]);
 
   // ── Render Markers with Clustering ────────────────────────────
   useEffect(() => {
@@ -536,40 +468,31 @@ export default function LiveMap({ adminMode: propAdminMode }) {
     clusterGroupRef.current.clearLayers();
     markersByItemKeyRef.current.clear();
 
-    const boundsPoints = [];
-
-    // 1. Incidents (Colored by PRIORITY for Admin, or CATEGORY for Citizen)
     if (layers.incidents) {
       filteredIncidents.forEach((inc) => {
         const isOwn = inc.isOwn;
         const lat = inc.displayLat;
         const lon = inc.displayLon;
         if (lat == null || lon == null || isNaN(lat) || isNaN(lon)) {
-          console.warn(
-            `[MAP] Skipping marker for incident #${inc.id} (${inc.public_code || 'N/A'}): coordinates missing or invalid [lat=${lat}, lon=${lon}]`
-          );
           return;
         }
-        boundsPoints.push([lat, lon]);
 
         const isSelected = selectedItem?.id === inc.id;
         const isCritical = inc.priority === 'critical';
+        const breached = isSlaBreached(inc);
 
-        // Admin: colored by priority; Citizen: colored by category
-        const prioKey = inc.priority?.toLowerCase();
-        const prioColor = PRIORITY_COLORS[prioKey] || '#64748B';
-        const catKey = inc.category?.toLowerCase();
-        const catColor = CATEGORY_COLORS[catKey] || '#01AEFD';
-        const markerColor = isAdminMode ? prioColor : catColor;
-
-        const CatIcon = CATEGORY_ICONS[catKey] || AlertTriangle;
+        const prioKey = (inc.priority || 'pending').toLowerCase();
+        const prioColor = SEVERITY_COLORS[prioKey] || SEVERITY_COLORS.pending;
+        const catMeta = getCategoryMeta(inc.category);
+        const CatIcon = catMeta.iconComponent;
+        const markerColor = breached ? '#DC2626' : (isAdminMode ? prioColor : catMeta.color);
 
         const svgIconStr = renderToString(
           <CatIcon size={18} strokeWidth={2.2} color={markerColor} />
         );
 
         const htmlContent = `
-          <div class="custom-navy-marker ${isCritical ? 'is-critical-glow' : ''} ${isSelected ? 'is-marker-selected' : ''}" style="--marker-border-color: ${markerColor};">
+          <div class="custom-navy-marker ${isCritical ? 'is-critical-glow' : ''} ${breached ? 'is-sla-breached' : ''} ${isSelected ? 'is-marker-selected' : ''}" style="--marker-border-color: ${markerColor};">
             ${isOwn ? '<span class="marker-own-star">★</span>' : ''}
             ${svgIconStr}
           </div>
@@ -584,17 +507,20 @@ export default function LiveMap({ adminMode: propAdminMode }) {
 
         const marker = L.marker([lat, lon], { icon });
 
-        const displayTitle = inc.headline || `${(inc.category || 'Incident').replace('_', ' ').toUpperCase()} &bull; ${inc.displayArea}`;
-        const displayId = inc.public_code || `#DR-${inc.id}`;
-        const prioLabel = prioKey === 'pending' ? 'Pending' : (inc.priority ? inc.priority.toUpperCase() : 'PENDING');
+        const displayTitle = inc.headline || `${getCategoryLabel(inc.category, inc.category_label)} • ${inc.displayArea}`;
+        const displayId = inc.public_code || `#CP-${inc.id}`;
+        const prioLabel = getSeverityLabel(inc.priority, inc.priority_label);
         const prioTag = isAdminMode
           ? `<span style="color: ${prioColor}; font-weight: 700; font-size: 10px; margin-left: 6px; text-transform: uppercase;">[${prioLabel}]</span>`
+          : '';
+        const slaTag = breached
+          ? `<span style="color: #DC2626; font-weight: 700; font-size: 10px; margin-left: 6px;">[SLA BREACHED]</span>`
           : '';
 
         const popupHtml = `
           <div class="incident-popup-card">
             <div class="incident-popup-content">
-              <span class="incident-popup-id">${displayId}${prioTag}</span>
+              <span class="incident-popup-id">${displayId}${prioTag}${slaTag}</span>
               <span class="incident-popup-title" title="${displayTitle}">${displayTitle}</span>
             </div>
             <div class="incident-popup-chevron">&rsaquo;</div>
@@ -625,69 +551,58 @@ export default function LiveMap({ adminMode: propAdminMode }) {
       });
     }
 
-    // 2. Places (Shelters, Hospitals, Relief Supplies)
-    activePlaces.forEach((place) => {
-      const isShelter = place.type === 'shelter';
-      const isHospital = place.type === 'hospital';
-      const isRelief = place.type === 'relief_supply';
+    // Legacy Places (Only if feature flag enabled)
+    if (showLegacyLayers) {
+      activePlaces.forEach((place) => {
+        const isShelter = place.type === 'shelter';
+        const isHospital = place.type === 'hospital';
+        const isRelief = place.type === 'relief_supply';
 
-      if (isShelter && !layers.shelters) return;
-      if (isHospital && !layers.hospitals) return;
-      if (isRelief && !layers.supplies) return;
+        if (isShelter && !layers.shelters) return;
+        if (isHospital && !layers.hospitals) return;
+        if (isRelief && !layers.supplies) return;
 
-      const pLat = typeof place.latitude === 'number' ? place.latitude : parseFloat(place.latitude);
-      const pLon = typeof place.longitude === 'number' ? place.longitude : parseFloat(place.longitude);
-      if (isNaN(pLat) || isNaN(pLon) || pLat == null || pLon == null) return;
+        const pLat = typeof place.latitude === 'number' ? place.latitude : parseFloat(place.latitude);
+        const pLon = typeof place.longitude === 'number' ? place.longitude : parseFloat(place.longitude);
+        if (isNaN(pLat) || isNaN(pLon) || pLat == null || pLon == null) return;
 
-      boundsPoints.push([pLat, pLon]);
+        const isSelected = selectedItem?.id === place.id;
+        const borderColor = isHospital ? '#0284C7' : isShelter ? '#16A34A' : '#D97706';
+        const PlaceIcon = isHospital ? HeartPulse : isShelter ? Home : Package;
 
-      const isSelected = selectedItem?.id === place.id;
-      const borderColor = isHospital ? '#00BFFF' : isShelter ? '#22C55E' : '#A855F7';
-      const PlaceIcon = isHospital ? HeartPulse : isShelter ? Home : Package;
+        const svgIconStr = renderToString(
+          <PlaceIcon size={18} strokeWidth={2.2} color={borderColor} />
+        );
 
-      const svgIconStr = renderToString(
-        <PlaceIcon size={18} strokeWidth={2.2} color={borderColor} />
-      );
+        const icon = L.divIcon({
+          className: 'custom-navy-marker-wrap',
+          html: `<div class="custom-navy-marker ${isSelected ? 'is-marker-selected' : ''}" style="--marker-border-color: ${borderColor};">${svgIconStr}</div>`,
+          iconSize: [36, 36],
+          iconAnchor: [18, 18],
+        });
 
-      const htmlContent = `
-        <div class="custom-navy-marker ${isSelected ? 'is-marker-selected' : ''}" style="--marker-border-color: ${borderColor};">
-          ${svgIconStr}
-        </div>
-      `;
-
-      const icon = L.divIcon({
-        className: 'custom-navy-marker-wrap',
-        html: htmlContent,
-        iconSize: [36, 36],
-        iconAnchor: [18, 18],
-      });
-
-      const marker = L.marker([pLat, pLon], { icon });
-
-      marker.bindPopup(`
-        <div class="incident-popup-card">
-          <div class="incident-popup-content">
-            <span class="incident-popup-id">${place.type.replace('_', ' ').toUpperCase()}</span>
-            <span class="incident-popup-title">${place.name}</span>
+        const marker = L.marker([pLat, pLon], { icon });
+        marker.bindPopup(`
+          <div class="incident-popup-card">
+            <div class="incident-popup-content">
+              <span class="incident-popup-id">${place.type.replace('_', ' ').toUpperCase()}</span>
+              <span class="incident-popup-title">${place.name}</span>
+            </div>
+            <div class="incident-popup-chevron">&rsaquo;</div>
           </div>
-          <div class="incident-popup-chevron">&rsaquo;</div>
-        </div>
-      `, {
-        offset: [0, -22],
-        closeButton: false,
-        className: 'custom-dark-popup',
+        `, { offset: [0, -22], closeButton: false, className: 'custom-dark-popup' });
+
+        marker.on('click', () => {
+          setSelectedItem(place);
+          setSelectedType('place');
+        });
+
+        markersByItemKeyRef.current.set(`place-${place.id}`, marker);
+        clusterGroupRef.current.addLayer(marker);
       });
+    }
 
-      marker.on('click', () => {
-        setSelectedItem(place);
-        setSelectedType('place');
-      });
-
-      markersByItemKeyRef.current.set(`place-${place.id}`, marker);
-      clusterGroupRef.current.addLayer(marker);
-    });
-
-    // 3. Response Teams (Truck Icon in Blue #0EA5FF)
+    // Repair Crews
     if (layers.teams) {
       activeTeams.forEach((team) => {
         const rawLat = team.latitude != null ? team.latitude : team.approx_latitude;
@@ -696,43 +611,30 @@ export default function LiveMap({ adminMode: propAdminMode }) {
         const tLon = typeof rawLon === 'number' ? rawLon : parseFloat(rawLon);
         if (isNaN(tLat) || isNaN(tLon) || tLat == null || tLon == null) return;
 
-        boundsPoints.push([tLat, tLon]);
-
         const isSelected = selectedItem?.id === team.id;
-        const borderColor = '#0EA5FF';
+        const borderColor = '#0F766E';
 
         const svgIconStr = renderToString(
           <Truck size={18} strokeWidth={2.2} color={borderColor} />
         );
 
-        const htmlContent = `
-          <div class="custom-navy-marker ${isSelected ? 'is-marker-selected' : ''}" style="--marker-border-color: ${borderColor};">
-            ${svgIconStr}
-          </div>
-        `;
-
         const icon = L.divIcon({
           className: 'custom-navy-marker-wrap',
-          html: htmlContent,
+          html: `<div class="custom-navy-marker ${isSelected ? 'is-marker-selected' : ''}" style="--marker-border-color: ${borderColor};">${svgIconStr}</div>`,
           iconSize: [36, 36],
           iconAnchor: [18, 18],
         });
 
         const marker = L.marker([tLat, tLon], { icon });
-
         marker.bindPopup(`
           <div class="incident-popup-card">
             <div class="incident-popup-content">
-              <span class="incident-popup-id">RESPONSE TEAM (${team.status || 'ACTIVE'})</span>
+              <span class="incident-popup-id">REPAIR CREW (${(team.status || 'ACTIVE').toUpperCase()})</span>
               <span class="incident-popup-title">${team.name}</span>
             </div>
             <div class="incident-popup-chevron">&rsaquo;</div>
           </div>
-        `, {
-          offset: [0, -22],
-          closeButton: false,
-          className: 'custom-dark-popup',
-        });
+        `, { offset: [0, -22], closeButton: false, className: 'custom-dark-popup' });
 
         marker.on('click', () => {
           setSelectedItem(team);
@@ -743,9 +645,8 @@ export default function LiveMap({ adminMode: propAdminMode }) {
         clusterGroupRef.current.addLayer(marker);
       });
     }
-  }, [filteredIncidents, activePlaces, activeTeams, layers, selectedItem?.id, isAdminMode]);
+  }, [filteredIncidents, activePlaces, activeTeams, layers, selectedItem?.id, isAdminMode, showLegacyLayers]);
 
-  // ── Focus Map on Incident Click from List ──────────────────────
   const handleSelectIncident = (item) => {
     setSelectedItem(item);
     setSelectedType(item.isOwn ? 'own' : 'public');
@@ -773,7 +674,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
     }
   };
 
-  // ── "Locate Me" Browser Geolocation ───────────────────────────
   const handleLocateMe = () => {
     if (!navigator.geolocation) {
       toast.error('Geolocation is not supported by your browser.');
@@ -792,9 +692,8 @@ export default function LiveMap({ adminMode: propAdminMode }) {
         }
         toast.success('Centered on your GPS location.');
       },
-      (err) => {
+      () => {
         setLocating(false);
-        console.warn('Geolocation error:', err);
         toast.error('Could not acquire your current location.');
       },
       { timeout: 10000, enableHighAccuracy: true }
@@ -805,16 +704,14 @@ export default function LiveMap({ adminMode: propAdminMode }) {
     setLayers((prev) => ({ ...prev, [layerKey]: !prev[layerKey] }));
   };
 
-  // ── Admin Action Handlers ─────────────────────────────────────
   const handleMarkResponding = async (incidentId) => {
     setActionLoading(true);
     try {
       await api.post(`/incidents/${incidentId}/respond`);
-      toast.success('Incident marked as responding.');
+      toast.success('Issue marked as repair in progress.');
       fetchData();
     } catch (err) {
-      console.error('Mark responding error:', err);
-      toast.error(err.message || 'Failed to mark incident as responding.');
+      toast.error(err.message || 'Failed to update issue status.');
     } finally {
       setActionLoading(false);
     }
@@ -823,13 +720,13 @@ export default function LiveMap({ adminMode: propAdminMode }) {
   const handleAssignTeam = (incidentId) => {
     const inc = allIncidents.find((i) => i.id === incidentId);
     setAssignIncidentId(incidentId);
-    setAssignIncidentCode(inc?.public_code || `INC-${incidentId}`);
+    setAssignIncidentCode(inc?.public_code || `CP-${incidentId}`);
     setAssignModalOpen(true);
   };
 
   const handleTeamAssigned = () => {
     fetchData();
-    toast.success('Response team successfully deployed and assigned.');
+    toast.success('Repair crew successfully dispatched.');
   };
 
   const resetFilters = () => {
@@ -846,7 +743,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
 
   return (
     <div className="live-map-wrapper">
-      {/* ── 1. Top Stat Cards Row ── */}
       <ErrorBoundary title="Failed to load telemetry stats" compact>
         <GlobalStatRow
           userCoords={
@@ -857,12 +753,11 @@ export default function LiveMap({ adminMode: propAdminMode }) {
         />
       </ErrorBoundary>
 
-      {/* Sync Error Banner if any */}
       {error && (
-        <Card style={{ marginBottom: 12, padding: '10px 16px', background: 'rgba(239, 68, 68, 0.1)', borderColor: 'rgba(239, 68, 68, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#EF4444', fontSize: 13 }}>
+        <Card style={{ marginBottom: 12, padding: '10px 16px', background: 'var(--danger-bg)', borderColor: 'var(--danger-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--danger-text)', fontSize: 13 }}>
             <AlertTriangle size={16} />
-            <span>Telemetry error: {error}</span>
+            <span>Map sync error: {error}</span>
           </div>
           <Button variant="secondary" size="sm" icon={RotateCcw} onClick={fetchData}>
             Retry
@@ -870,7 +765,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
         </Card>
       )}
 
-      {/* Mobile/Tablet Switcher */}
       <div className="map-view-switcher">
         <div style={{ display: 'flex', gap: 6 }}>
           <button
@@ -878,7 +772,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
             className={`ui-btn ui-btn-sm ${mobileTab === 'map' ? 'ui-btn-primary' : 'ui-btn-secondary'}`}
             onClick={() => setMobileTab('map')}
             style={{ height: 32, fontSize: 'var(--text-xs)', padding: '0 12px' }}
-            aria-label="Show map view"
           >
             <MapIcon size={13} />
             <span>Map</span>
@@ -888,7 +781,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
             className={`ui-btn ui-btn-sm ${mobileTab === 'list' ? 'ui-btn-primary' : 'ui-btn-secondary'}`}
             onClick={() => setMobileTab('list')}
             style={{ height: 32, fontSize: 'var(--text-xs)', padding: '0 12px' }}
-            aria-label="Show incidents list"
           >
             <List size={13} />
             <span>List ({filteredIncidents.length})</span>
@@ -899,24 +791,21 @@ export default function LiveMap({ adminMode: propAdminMode }) {
           type="button"
           className="tablet-drawer-toggle-btn"
           onClick={() => setLeftDrawerOpen((prev) => !prev)}
-          aria-label="Toggle Incidents List Drawer"
+          aria-label="Toggle Issues List Drawer"
         >
           <List size={14} />
           <span>Directory ({filteredIncidents.length})</span>
         </button>
       </div>
 
-      {/* ── 2. Main View: 3-Column Layout ── */}
       <div className="live-map-main-area">
-        {/* Left Panel: Incidents Directory */}
         <aside
           className={`map-left-list-panel ${leftDrawerOpen ? 'drawer-open' : ''} ${mobileTab === 'list' ? 'mobile-visible' : ''}`}
-          aria-label="Incidents Directory"
+          aria-label="Issues Directory"
         >
-          {/* Header Top */}
           <div className="map-left-header-top">
             <div className="map-left-title-row">
-              <h2 className="map-left-title">{isAdminMode ? 'Operational Directory' : 'Incidents'}</h2>
+              <h2 className="map-left-title">{isAdminMode ? 'City Issues Directory' : 'City Issues'}</h2>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
                 {isUsingDemoTeams && (
@@ -924,26 +813,26 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                     style={{
                       fontSize: 10,
                       fontWeight: 700,
-                      color: '#F59E0B',
-                      background: 'rgba(245, 158, 11, 0.12)',
-                      border: '1px solid rgba(245, 158, 11, 0.3)',
+                      color: 'var(--amber-accent)',
+                      background: 'var(--tint-amber-bg)',
+                      border: '1px solid var(--tint-amber-border)',
                       padding: '1px 6px',
                       borderRadius: '9999px',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 3,
                     }}
-                    title="Showing demo response teams while offline"
+                    title="Showing sample crew positions"
                   >
                     <Info size={10} />
-                    Demo data
+                    Sample crews
                   </span>
                 )}
 
                 {lastUpdated && (
                   <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     <Clock size={12} />
-                    Last updated {lastUpdated}
+                    {lastUpdated}
                   </span>
                 )}
 
@@ -953,8 +842,7 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                   disabled={loading}
                   className="ui-btn ui-btn-sm ui-btn-secondary"
                   style={{ height: 26, padding: '0 8px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                  title="Manual Refresh"
-                  aria-label="Refresh incident telemetry"
+                  title="Refresh map data"
                   id="btn-manual-refresh"
                 >
                   <RotateCcw size={12} className={loading ? 'animate-spin' : ''} />
@@ -974,40 +862,44 @@ export default function LiveMap({ adminMode: propAdminMode }) {
               </div>
             </div>
 
-            {/* Category Filter Chips */}
+            {/* Category Filter Chips from domain.js */}
             <div className="map-category-chips-scroll" role="tablist" aria-label="Category filter">
-              {[
-                { id: '', label: 'All' },
-                { id: 'rescue', label: 'Rescue' },
-                { id: 'medical', label: 'Medical' },
-                { id: 'food_water', label: 'Food & Water' },
-                { id: 'shelter', label: 'Shelter' },
-                { id: 'other', label: 'More' },
-              ].map((cat) => {
-                const isActive = selectedCategory === cat.id;
+              <button
+                type="button"
+                className={`category-chip-pill ${selectedCategory === '' ? 'active' : ''}`}
+                onClick={() => {
+                  setSelectedCategory('');
+                  setPage(1);
+                }}
+                role="tab"
+                aria-selected={selectedCategory === ''}
+              >
+                <span>All</span>
+              </button>
+              {CATEGORY_LIST.map((cat) => {
+                const isActive = selectedCategory === cat.key;
                 return (
                   <button
-                    key={cat.id || 'all'}
+                    key={cat.key}
                     type="button"
                     className={`category-chip-pill ${isActive ? 'active' : ''}`}
                     onClick={() => {
-                      setSelectedCategory(cat.id);
+                      setSelectedCategory(cat.key);
                       setPage(1);
                     }}
                     role="tab"
                     aria-selected={isActive}
                   >
-                    <span>{cat.label}</span>
+                    <span>{cat.icon} {cat.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Search Input */}
             <div className="map-search-wrap">
               <input
                 type="text"
-                placeholder={isAdminMode ? 'Search ID, description, or exact address...' : 'Search incidents by location or ID...'}
+                placeholder={isAdminMode ? 'Search ID, description, or address...' : 'Search issues by location or ID...'}
                 className="map-search-input"
                 value={searchQuery}
                 onChange={(e) => {
@@ -1015,16 +907,15 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                   setPage(1);
                 }}
                 id="incidents-search-input"
-                aria-label="Search incidents"
+                aria-label="Search issues"
               />
               <Search size={16} className="map-search-icon" aria-hidden="true" />
             </div>
 
-            {/* Priority & Status Select Dropdowns */}
             <div className="map-dropdowns-row">
               <div className="map-select-field-group">
                 <label htmlFor="incidents-filter-priority" className="map-select-field-label">
-                  Priority
+                  Severity
                 </label>
                 <div className="map-custom-select-wrapper">
                   <select
@@ -1035,13 +926,14 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                       setPage(1);
                     }}
                     id="incidents-filter-priority"
-                    aria-label="Filter by priority"
+                    aria-label="Filter by severity"
                   >
-                    <option value="">All priorities</option>
-                    <option value="critical">Critical</option>
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
+                    <option value="">All severities</option>
+                    {Object.entries(SEVERITY_LABELS)
+                      .filter(([k]) => k !== 'pending')
+                      .map(([val, label]) => (
+                        <option key={val} value={val}>{label}</option>
+                      ))}
                   </select>
                   <ChevronDown size={14} className="map-select-chevron" aria-hidden="true" />
                 </div>
@@ -1063,12 +955,11 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                     aria-label="Filter by status"
                   >
                     <option value="">All statuses</option>
-                    <option value="reported">Reported</option>
-                    <option value="under_review">Under Review</option>
-                    <option value="assigned">Assigned</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="resolved">Resolved</option>
-                    {isAdminMode && <option value="cancelled">Cancelled</option>}
+                    {Object.entries(STATUS_LABELS)
+                      .filter(([k]) => isAdminMode || k !== 'cancelled')
+                      .map(([val, label]) => (
+                        <option key={val} value={val}>{label}</option>
+                      ))}
                   </select>
                   <ChevronDown size={14} className="map-select-chevron" aria-hidden="true" />
                 </div>
@@ -1083,7 +974,7 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: 'var(--accent-primary)',
+                    color: 'var(--primary)',
                     fontSize: 11.5,
                     cursor: 'pointer',
                     display: 'flex',
@@ -1097,7 +988,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
             )}
           </div>
 
-          {/* Unlocated incidents list (Admin only) */}
           {isAdminMode && unlocatedIncidents.length > 0 && (
             <div
               className="unlocated-incidents-panel"
@@ -1105,16 +995,16 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                 margin: '8px 12px 0 12px',
                 padding: '10px 12px',
                 borderRadius: 8,
-                background: 'rgba(245, 158, 11, 0.08)',
-                border: '1px solid rgba(245, 158, 11, 0.25)',
+                background: 'var(--tint-amber-bg)',
+                border: '1px solid var(--tint-amber-border)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#F59E0B', fontSize: 12, fontWeight: 700 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--amber-accent)', fontSize: 12, fontWeight: 700 }}>
                   <AlertTriangle size={14} />
-                  <span>Unlocated incidents ({unlocatedIncidents.length})</span>
+                  <span>Unlocated issues ({unlocatedIncidents.length})</span>
                 </div>
-                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>Location unknown</span>
+                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>No GPS pin</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 180, overflowY: 'auto' }}>
                 {unlocatedIncidents.map((unloc) => {
@@ -1129,41 +1019,28 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                         padding: '8px 10px',
                         borderRadius: 6,
                         background: isSelected ? 'var(--bg-subtle)' : 'var(--bg-surface)',
-                        border: isSelected ? '1px solid var(--accent-primary)' : '1px solid var(--border-default)',
+                        border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border-default)',
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 2,
-                        transition: 'all 0.15s ease',
                       }}
-                      title="Click to view unlocated incident details"
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-primary)' }}>
-                          {unloc.public_code || `#DR-${unloc.id}`}
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--primary)' }}>
+                          {unloc.public_code || `#CP-${unloc.id}`}
                         </span>
-                        <span
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 600,
-                            textTransform: 'uppercase',
-                            padding: '1px 6px',
-                            borderRadius: 999,
-                            background: 'rgba(100, 116, 139, 0.15)',
-                            color: '#94A3B8',
-                            border: '1px solid rgba(100, 116, 139, 0.35)',
-                          }}
-                        >
-                          {unloc.priority || 'Pending'}
+                        <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)' }}>
+                          {getSeverityLabel(unloc.priority)}
                         </span>
                       </div>
                       <div style={{ fontSize: 11.5, fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {unloc.headline || unloc.description}
                       </div>
-                      <div style={{ fontSize: 10.5, color: '#F59E0B', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--amber-accent)', display: 'flex', alignItems: 'center', gap: 4 }}>
                         <MapPin size={11} style={{ flexShrink: 0 }} />
                         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {unloc.address ? `${unloc.address} (No coordinates, location unknown)` : 'No coordinates, location unknown'}
+                          {unloc.address || 'Location unknown'}
                         </span>
                       </div>
                     </div>
@@ -1173,8 +1050,7 @@ export default function LiveMap({ adminMode: propAdminMode }) {
             </div>
           )}
 
-          {/* Click-to-Center Incidents Directory Scrollable List */}
-          <div className="map-incident-scroll" role="list" aria-label="Incident cards">
+          <div className="map-incident-scroll" role="list" aria-label="Issue cards">
             {loading ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 8 }}>
                 {[1, 2, 3, 4].map((i) => (
@@ -1190,9 +1066,9 @@ export default function LiveMap({ adminMode: propAdminMode }) {
               </div>
             ) : filteredIncidents.length === 0 ? (
               <div style={{ padding: '36px 16px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                <p style={{ fontSize: 13, fontWeight: 500 }}>No incidents found.</p>
+                <p style={{ fontSize: 13, fontWeight: 500 }}>No matching issues found.</p>
                 <p style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-                  {hasActiveFilters ? 'Try adjusting your search criteria or resetting filters.' : 'Active reports will appear here in real-time.'}
+                  {hasActiveFilters ? 'Try adjusting your search criteria or resetting filters.' : 'Reported civic issues will appear here in real time.'}
                 </p>
                 {hasActiveFilters && (
                   <Button variant="secondary" size="sm" onClick={resetFilters} style={{ marginTop: 12 }}>
@@ -1212,9 +1088,8 @@ export default function LiveMap({ adminMode: propAdminMode }) {
             )}
           </div>
 
-          {/* Numbered Square Pagination at Bottom */}
           {totalPages > 1 && (
-            <div className="map-pagination-bar" role="navigation" aria-label="Incident pagination">
+            <div className="map-pagination-bar" role="navigation" aria-label="Issues pagination">
               <button
                 type="button"
                 className="map-page-num-btn"
@@ -1265,11 +1140,10 @@ export default function LiveMap({ adminMode: propAdminMode }) {
           )}
         </aside>
 
-        {/* Center Map Viewport */}
-        <main className="map-viewport-container" aria-label="Interactive map representation">
+        <main className="map-viewport-container" aria-label="Interactive city map">
           <ErrorBoundary
             title="Map view encountered an issue"
-            description="The interactive map component could not render properly. You can reload or view the incidents in list format."
+            description="The interactive map component could not render properly. You can reload or view issues in list format."
             compact
           >
             <div ref={mapContainerRef} className="leaflet-map-root">
@@ -1277,7 +1151,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
             </div>
           </ErrorBoundary>
 
-          {/* Top-Left Segmented Control (Map vs Satellite) */}
           <div className="map-tile-segmented-control" role="group" aria-label="Map tile selection">
             <button
               type="button"
@@ -1297,7 +1170,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
             </button>
           </div>
 
-          {/* Top-Right Compact Layers Dropdown */}
           <div className="map-layers-dropdown-wrap">
             <button
               type="button"
@@ -1320,35 +1192,15 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                 aria-label="Layer toggles"
               >
                 <div className="map-layers-menu-header">Map Layers</div>
-                
+
                 <label className="map-layer-menu-item">
                   <input
                     type="checkbox"
                     checked={layers.incidents}
                     onChange={() => toggleLayer('incidents')}
                   />
-                  <span className="layer-item-icon">🚨</span>
-                  <span className="layer-item-label">Incidents ({filteredIncidents.length})</span>
-                </label>
-
-                <label className="map-layer-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={layers.shelters}
-                    onChange={() => toggleLayer('shelters')}
-                  />
-                  <span className="layer-item-icon">🏠</span>
-                  <span className="layer-item-label">Shelters</span>
-                </label>
-
-                <label className="map-layer-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={layers.hospitals}
-                    onChange={() => toggleLayer('hospitals')}
-                  />
-                  <span className="layer-item-icon">🏥</span>
-                  <span className="layer-item-label">Hospitals</span>
+                  <span className="layer-item-icon">📍</span>
+                  <span className="layer-item-label">Civic Issues ({filteredIncidents.length})</span>
                 </label>
 
                 <label className="map-layer-menu-item">
@@ -1358,33 +1210,53 @@ export default function LiveMap({ adminMode: propAdminMode }) {
                     onChange={() => toggleLayer('teams')}
                   />
                   <span className="layer-item-icon">🚚</span>
-                  <span className="layer-item-label">Teams ({activeTeams.length})</span>
+                  <span className="layer-item-label">Repair Crews ({activeTeams.length})</span>
                 </label>
 
-                <label className="map-layer-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={layers.supplies}
-                    onChange={() => toggleLayer('supplies')}
-                  />
-                  <span className="layer-item-icon">📦</span>
-                  <span className="layer-item-label">Supplies</span>
-                </label>
-
-                <label className="map-layer-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={layers.zones}
-                    onChange={() => toggleLayer('zones')}
-                  />
-                  <span className="layer-item-icon">⚠️</span>
-                  <span className="layer-item-label">Affected Regions</span>
-                </label>
+                {showLegacyLayers && (
+                  <>
+                    <label className="map-layer-menu-item">
+                      <input
+                        type="checkbox"
+                        checked={layers.shelters}
+                        onChange={() => toggleLayer('shelters')}
+                      />
+                      <span className="layer-item-icon">🏠</span>
+                      <span className="layer-item-label">Shelters</span>
+                    </label>
+                    <label className="map-layer-menu-item">
+                      <input
+                        type="checkbox"
+                        checked={layers.hospitals}
+                        onChange={() => toggleLayer('hospitals')}
+                      />
+                      <span className="layer-item-icon">🏥</span>
+                      <span className="layer-item-label">Hospitals</span>
+                    </label>
+                    <label className="map-layer-menu-item">
+                      <input
+                        type="checkbox"
+                        checked={layers.supplies}
+                        onChange={() => toggleLayer('supplies')}
+                      />
+                      <span className="layer-item-icon">📦</span>
+                      <span className="layer-item-label">Supplies</span>
+                    </label>
+                    <label className="map-layer-menu-item">
+                      <input
+                        type="checkbox"
+                        checked={layers.zones}
+                        onChange={() => toggleLayer('zones')}
+                      />
+                      <span className="layer-item-icon">⚠️</span>
+                      <span className="layer-item-label">Affected Regions</span>
+                    </label>
+                  </>
+                )}
               </div>
             )}
           </div>
 
-          {/* Bottom-Right Circular "Locate Me" Button */}
           <button
             type="button"
             className="map-locate-control-btn"
@@ -1397,11 +1269,9 @@ export default function LiveMap({ adminMode: propAdminMode }) {
             <Compass size={17} className={locating ? 'animate-spin' : ''} />
           </button>
 
-          {/* Floating Collapsible Legend (Bottom-Left) */}
           <MapLegend isOpen={showLegend} onToggle={setShowLegend} adminMode={isAdminMode} />
         </main>
 
-        {/* Right Detail & Nearby Resources Panel */}
         <DetailPanel
           selectedItem={selectedItem}
           selectedType={selectedType}
@@ -1416,7 +1286,6 @@ export default function LiveMap({ adminMode: propAdminMode }) {
         />
       </div>
 
-      {/* Admin Assign Team Modal */}
       <AssignTeamModal
         isOpen={assignModalOpen}
         onClose={() => setAssignModalOpen(false)}

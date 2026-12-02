@@ -1,26 +1,28 @@
-import { Zap, AlertTriangle, AlertCircle, Info, Clock, CheckCircle2, UserCheck, Flame, XCircle } from 'lucide-react';
-
-const PRIORITY_LABELS = {
-  pending: 'Pending review',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  critical: 'Critical',
-};
-
-const STATUS_LABELS = {
-  reported: 'Reported',
-  under_review: 'Under review',
-  assigned: 'Assigned',
-  in_progress: 'In progress',
-  resolved: 'Resolved',
-  cancelled: 'Cancelled',
-};
+import {
+  Zap,
+  AlertTriangle,
+  AlertCircle,
+  Info,
+  Clock,
+  CheckCircle2,
+  UserCheck,
+  Flame,
+  XCircle,
+  Timer,
+} from 'lucide-react';
+import {
+  getSeverityLabel,
+  getStatusLabel,
+  getSlaMeta,
+  deriveSlaStatus,
+  formatSlaCountdown,
+} from '../../config/domain';
 
 export default function Badge({
   children,
   variant = 'default',
   value,
+  label,
   size = 'md',
   className = '',
   title,
@@ -31,9 +33,9 @@ export default function Badge({
   let Icon = CustomIcon;
 
   if (variant === 'priority') {
-    const p = (value || children || '').toLowerCase();
+    const p = (value || children || 'pending').toLowerCase();
     badgeClass += ` ui-badge-prio-${p}`;
-    text = PRIORITY_LABELS[p] || p;
+    text = label || getSeverityLabel(p);
     if (!Icon) {
       if (p === 'critical') Icon = Flame;
       else if (p === 'high') Icon = AlertCircle;
@@ -42,9 +44,9 @@ export default function Badge({
       else Icon = Info;
     }
   } else if (variant === 'status') {
-    const s = (value || children || '').toLowerCase();
+    const s = (value || children || 'reported').toLowerCase();
     badgeClass += ` ui-badge-status-${s}`;
-    text = STATUS_LABELS[s] || s.replace('_', ' ');
+    text = label || getStatusLabel(s);
     if (!Icon) {
       if (s === 'resolved') Icon = CheckCircle2;
       else if (s === 'in_progress' || s === 'under_review') Icon = Clock;
@@ -68,7 +70,43 @@ export default function Badge({
   );
 }
 
-export function AutoTriagedTag({ score, reason, size = 'sm' }) {
+export function SlaChip({ incident, size = 'sm', showCountdown = true }) {
+  if (!incident) return null;
+  const slaStatus = deriveSlaStatus(incident);
+  const countdown = showCountdown ? formatSlaCountdown(incident?.sla_deadline, incident?.status) : null;
+  if (!slaStatus && !countdown) return null;
+
+  const meta = getSlaMeta(slaStatus) || {
+    label: 'SLA Active',
+    color: 'var(--primary)',
+    bg: 'var(--accent-subdued)',
+    border: 'var(--border)',
+  };
+
+  return (
+    <span
+      className={`ui-badge ui-badge-${size}`}
+      style={{
+        backgroundColor: meta.bg,
+        color: meta.color,
+        border: `1px solid ${meta.border || meta.color}`,
+        fontWeight: 600,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 4,
+        whiteSpace: 'nowrap',
+      }}
+      title={incident?.sla_deadline ? `SLA deadline: ${new Date(incident.sla_deadline).toLocaleString()}` : meta.label}
+    >
+      <Timer size={11} strokeWidth={2.2} aria-hidden="true" />
+      <span>{countdown ? `${meta.label} · ${countdown}` : meta.label}</span>
+    </span>
+  );
+}
+
+export function AutoTriagedTag({ incident, score: scoreProp, reason: reasonProp, size = 'sm' }) {
+  const score = scoreProp ?? incident?.triage_score;
+  const reason = reasonProp ?? incident?.triage_reason;
   return (
     <Badge
       variant="auto-triage"

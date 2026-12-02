@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Users, Phone, Check, Shield, AlertTriangle } from 'lucide-react';
+import { Users, Phone, Check, AlertTriangle, MapPin } from 'lucide-react';
 import { api } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import Spinner from '../ui/Spinner';
+import { getCrewTypeLabel } from '../../config/domain';
 
 export default function AssignTeamModal({
   isOpen,
@@ -34,7 +35,7 @@ export default function AssignTeamModal({
         const data = await api.get('/teams');
         setTeams(data);
       } catch (err) {
-        setError(err.message || 'Failed to load response teams.');
+        setError(err.message || 'Failed to load repair crews.');
       } finally {
         setLoading(false);
       }
@@ -51,11 +52,11 @@ export default function AssignTeamModal({
       const res = await api.post(`/admin/incidents/${incidentId}/assign`, {
         team_id: selectedTeamId,
       });
-      toast.success(res.message || 'Response team successfully assigned.');
+      toast.success(res.message || 'Repair crew successfully dispatched.');
       if (onAssigned) onAssigned(res);
       onClose();
     } catch (err) {
-      toast.error(err.message || 'Failed to assign team.');
+      toast.error(err.message || 'Failed to dispatch crew.');
     } finally {
       setAssigning(false);
     }
@@ -68,8 +69,8 @@ export default function AssignTeamModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Assign Response Team"
-      description={`Select an available field team to deploy to ${incidentCode || `Incident #${incidentId}`}.`}
+      title="Assign Repair Crew"
+      description={`Select an available municipal crew to dispatch to ${incidentCode || `Issue #${incidentId}`}.`}
       maxWidth={520}
       footer={
         <div className="ui-modal-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
@@ -83,7 +84,7 @@ export default function AssignTeamModal({
             loading={assigning}
             disabled={!selectedTeamId || assigning}
           >
-            Deploy & Assign
+            Dispatch Crew
           </Button>
         </div>
       }
@@ -92,10 +93,10 @@ export default function AssignTeamModal({
         {loading ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '36px 0', gap: 10, color: 'var(--text-secondary)' }}>
             <Spinner size={18} />
-            <span style={{ fontSize: 13 }}>Loading response teams...</span>
+            <span style={{ fontSize: 13 }}>Loading repair crews...</span>
           </div>
         ) : error ? (
-          <div style={{ padding: 16, background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: 8, color: '#F04438', fontSize: 13 }}>
+          <div style={{ padding: 16, background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', borderRadius: 8, color: 'var(--danger-text)', fontSize: 13 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <AlertTriangle size={16} />
               <span>{error}</span>
@@ -103,19 +104,19 @@ export default function AssignTeamModal({
           </div>
         ) : teams.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-secondary)', fontSize: 13 }}>
-            No response teams configured in system.
+            No repair crews configured in system.
           </div>
         ) : availableTeams.length === 0 ? (
-          <div style={{ padding: 14, background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: 8, color: '#F59E0B', fontSize: 13 }}>
-            <p style={{ fontWeight: 600, marginBottom: 4 }}>No teams currently available</p>
+          <div style={{ padding: 14, background: 'var(--tint-amber-bg)', border: '1px solid var(--tint-amber-border)', borderRadius: 8, color: 'var(--amber-accent)', fontSize: 13 }}>
+            <p style={{ fontWeight: 600, marginBottom: 4 }}>No crews currently available</p>
             <p style={{ fontSize: 12, opacity: 0.9 }}>
-              All {teams.length} teams are presently deployed on active emergencies.
+              All {teams.length} crews are presently assigned to active field repairs.
             </p>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflowY: 'auto', paddingRight: 4 }}>
             <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: 2 }}>
-              Available Teams ({availableTeams.length})
+              Available Crews ({availableTeams.length})
             </div>
             {availableTeams.map((team) => {
               const isSelected = selectedTeamId === team.id;
@@ -129,8 +130,8 @@ export default function AssignTeamModal({
                     justifyContent: 'space-between',
                     padding: '12px 14px',
                     borderRadius: 8,
-                    border: `1px solid ${isSelected ? '#01AEFD' : 'var(--border-default)'}`,
-                    background: isSelected ? 'rgba(1, 174, 253, 0.08)' : 'var(--bg-surface)',
+                    border: `1px solid ${isSelected ? 'var(--primary)' : 'var(--border-default)'}`,
+                    background: isSelected ? 'var(--accent-subdued)' : 'var(--bg-surface)',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
                   }}
@@ -141,8 +142,8 @@ export default function AssignTeamModal({
                         width: 34,
                         height: 34,
                         borderRadius: 8,
-                        background: isSelected ? 'rgba(1, 174, 253, 0.2)' : 'rgba(16, 185, 129, 0.15)',
-                        color: isSelected ? '#01AEFD' : '#10B981',
+                        background: isSelected ? 'var(--accent-subdued)' : 'var(--tint-green-bg)',
+                        color: isSelected ? 'var(--primary)' : 'var(--color-success)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -154,10 +155,15 @@ export default function AssignTeamModal({
                       <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>
                         {team.name}
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                        <span style={{ textTransform: 'capitalize', color: 'var(--accent-primary)', fontWeight: 500 }}>
-                          {team.type}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+                        <span style={{ color: 'var(--primary)', fontWeight: 500 }}>
+                          {getCrewTypeLabel(team.type)}
                         </span>
+                        {team.ward && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                            <MapPin size={10} /> {team.ward}
+                          </span>
+                        )}
                         {team.contact && (
                           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                             <Phone size={11} />
@@ -165,6 +171,15 @@ export default function AssignTeamModal({
                           </span>
                         )}
                       </div>
+                      {Array.isArray(team.skills) && team.skills.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                          {team.skills.map((sk) => (
+                            <span key={sk} style={{ fontSize: 10, padding: '1px 6px', borderRadius: 999, background: 'var(--bg-surface-subdued)', border: '1px solid var(--border)', color: 'var(--text-muted)' }}>
+                              {sk.replace(/_/g, ' ')}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -175,9 +190,9 @@ export default function AssignTeamModal({
                         fontWeight: 600,
                         padding: '2px 8px',
                         borderRadius: 999,
-                        background: 'rgba(16, 185, 129, 0.15)',
-                        color: '#10B981',
-                        border: '1px solid rgba(16, 185, 129, 0.3)',
+                        background: 'var(--tint-green-bg)',
+                        color: 'var(--color-success)',
+                        border: '1px solid var(--tint-green-border)',
                       }}
                     >
                       Ready
@@ -188,8 +203,8 @@ export default function AssignTeamModal({
                           width: 20,
                           height: 20,
                           borderRadius: '50%',
-                          background: '#01AEFD',
-                          color: '#0C1117',
+                          background: 'var(--primary)',
+                          color: '#FFFFFF',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -218,8 +233,8 @@ export default function AssignTeamModal({
                       padding: '10px 14px',
                       borderRadius: 8,
                       border: '1px solid var(--border-default)',
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      opacity: 0.6,
+                      background: 'var(--bg-surface-subdued)',
+                      opacity: 0.65,
                       cursor: 'not-allowed',
                     }}
                   >
@@ -227,8 +242,8 @@ export default function AssignTeamModal({
                       <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>
                         {team.name}
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'capitalize' }}>
-                        {team.type} &bull; Dispatched
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                        {getCrewTypeLabel(team.type)} &bull; Dispatched
                       </div>
                     </div>
                     <span
@@ -237,8 +252,8 @@ export default function AssignTeamModal({
                         fontWeight: 500,
                         padding: '2px 7px',
                         borderRadius: 999,
-                        background: 'rgba(239, 68, 68, 0.1)',
-                        color: '#EF4444',
+                        background: 'var(--tint-red-bg)',
+                        color: 'var(--color-critical)',
                       }}
                     >
                       Busy
@@ -253,4 +268,3 @@ export default function AssignTeamModal({
     </Modal>
   );
 }
-

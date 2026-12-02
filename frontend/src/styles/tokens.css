@@ -16,34 +16,45 @@
   --card-elevated: #F1F5F9;
   --input: #FFFFFF;
   --border: #E2E8F0;
-  --border-subtle: #F1F5F9;
+  --border-subtle: #E2E8F0;
   --primary: #0F766E;
   --primary-hover: #0D9488;
   --amber-accent: #D97706;
   --cyan-primary: #0F766E;
-  --cyan-bright: #14B8A6;
+  --cyan-bright: #0D9488;
   --text: #0F172A;
   --text-secondary: #475569;
   --text-muted: #64748B;
+
+  /* ── Severity & Semantic Colors (Green / Yellow / Orange / Red) ── */
   --color-critical: #DC2626;
   --color-high: #EA580C;
   --color-medium: #EAB308;
+  --color-low: #16A34A;
   --color-success: #16A34A;
   --color-info: #0284C7;
   --color-purple: #7C3AED;
+  --color-team: #0F766E;
+  --color-medical: #0284C7;
+  --color-shelter: #16A34A;
+  --color-supplies: #D97706;
 
-  /* ── Backward-compatible Aliases for Core Tokens ───────────────── */
+  --status-critical: #DC2626;
+  --status-resolved: #16A34A;
+  --critical: #DC2626;
+
+  /* ── Surface & Border Aliases ─────────────────────────────────── */
   --bg-canvas: var(--bg);
   --bg-surface: var(--panel);
   --bg-surface-subdued: #F1F5F9;
   --bg-surface-hover: #F1F5F9;
   --bg-surface-active: #E2E8F0;
   --bg-card: var(--card);
-  --bg-elevated: var(--panel);
+  --bg-elevated: var(--card-elevated);
+  --bg-subtle: #F1F5F9;
   --bg-input: var(--input);
   --bg-hover: #F1F5F9;
 
-  --border-subtle: #E2E8F0;
   --border-default: var(--border);
   --border-hover: #CBD5E1;
   --border-focus: var(--primary);
@@ -57,13 +68,13 @@
   --accent: var(--primary);
   --accent-hover: var(--primary-hover);
   --accent-active: #115E59;
-  --accent-subdued: rgba(15, 118, 110, 0.12);
-  --accent-focus-ring: rgba(15, 118, 110, 0.30);
+  --accent-subdued: rgba(15, 118, 110, 0.10);
+  --accent-focus-ring: rgba(15, 118, 110, 0.28);
   --accent-primary: var(--primary);
   --primary-accent: var(--primary);
   --primary-accent-hover: var(--primary-hover);
 
-  --nav-active-bg: rgba(15, 118, 110, 0.12);
+  --nav-active-bg: rgba(15, 118, 110, 0.10);
   --nav-active-text: var(--primary);
 
   /* ── Typography ──────────────────────────────────────────────── */
@@ -104,95 +115,94 @@
   --transition-fast: 120ms cubic-bezier(0.16, 1, 0.3, 1);
   --transition-normal: 150ms cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* ── Category / Priority Colors ──────────────────────────────── */
-  --color-critical: #F04438;
-  --color-high: #F59E0B;
-  --color-medium: #FACC15;
-  --color-low: #34D399;
-  --color-medical: #00BFFF;
-  --color-shelter: #22C55E;
-  --color-team: #0EA5FF;
-  --color-supplies: #A855F7;
+  /* ── Stat Card Tints (Light Mode) ────────────────────────────── */
+  --tint-red-bg: rgba(220, 38, 38, 0.08);
+  --tint-red-border: rgba(220, 38, 38, 0.24);
+  --tint-red-icon-bg: rgba(220, 38, 38, 0.14);
+  --tint-red-icon: #DC2626;
 
-  --status-critical: #F04438;
-  --status-resolved: #10B981;
+  --tint-amber-bg: rgba(217, 119, 6, 0.09);
+  --tint-amber-border: rgba(217, 119, 6, 0.26);
+  --tint-amber-icon-bg: rgba(217, 119, 6, 0.15);
+  --tint-amber-icon: #D97706;
 
-  /* Stat Card Tints (Dark Ops: 10-15% tint with matching 1px border) */
-  --tint-red-bg: rgba(240, 68, 56, 0.12);
-  --tint-red-border: rgba(240, 68, 56, 0.28);
-  --tint-red-icon-bg: rgba(240, 68, 56, 0.2);
-  --tint-red-icon: #F04438;
+  --tint-green-bg: rgba(22, 163, 74, 0.08);
+  --tint-green-border: rgba(22, 163, 74, 0.24);
+  --tint-green-icon-bg: rgba(22, 163, 74, 0.14);
+  --tint-green-icon: #16A34A;
 
-  --tint-amber-bg: rgba(245, 158, 11, 0.12);
-  --tint-amber-border: rgba(245, 158, 11, 0.28);
-  --tint-amber-icon-bg: rgba(245, 158, 11, 0.2);
-  --tint-amber-icon: #F59E0B;
+  --tint-blue-bg: rgba(15, 118, 110, 0.08);
+  --tint-blue-border: rgba(15, 118, 110, 0.24);
+  --tint-blue-icon-bg: rgba(15, 118, 110, 0.14);
+  --tint-blue-icon: #0F766E;
 
-  --tint-green-bg: rgba(34, 197, 94, 0.12);
-  --tint-green-border: rgba(34, 197, 94, 0.28);
-  --tint-green-icon-bg: rgba(34, 197, 94, 0.2);
-  --tint-green-icon: #22C55E;
+  --tint-purple-bg: rgba(124, 58, 237, 0.08);
+  --tint-purple-border: rgba(124, 58, 237, 0.24);
+  --tint-purple-icon-bg: rgba(124, 58, 237, 0.14);
+  --tint-purple-icon: #7C3AED;
 
-  --tint-blue-bg: rgba(1, 174, 253, 0.12);
-  --tint-blue-border: rgba(1, 174, 253, 0.28);
-  --tint-blue-icon-bg: rgba(1, 174, 253, 0.2);
-  --tint-blue-icon: #01AEFD;
+  /* ── Semantic - Severity / Priority Pills (Light Mode) ───────── */
+  --pill-prio-pending-bg: #F1F5F9;
+  --pill-prio-pending-text: #475569;
+  --pill-prio-pending-border: #CBD5E1;
 
-  --tint-purple-bg: rgba(168, 85, 247, 0.12);
-  --tint-purple-border: rgba(168, 85, 247, 0.28);
-  --tint-purple-icon-bg: rgba(168, 85, 247, 0.2);
-  --tint-purple-icon: #A855F7;
+  --pill-prio-low-bg: rgba(22, 163, 74, 0.10);
+  --pill-prio-low-text: #15803D;
+  --pill-prio-low-border: rgba(22, 163, 74, 0.30);
 
-  /* Semantic - Priority Pills */
-  --pill-prio-low-bg: #222A30;
-  --pill-prio-low-text: #D6DCE2;
-  --pill-prio-low-border: #3A454F;
+  --pill-prio-medium-bg: rgba(234, 179, 8, 0.14);
+  --pill-prio-medium-text: #A16207;
+  --pill-prio-medium-border: rgba(234, 179, 8, 0.38);
 
-  --pill-prio-medium-bg: rgba(245, 158, 11, 0.15);
-  --pill-prio-medium-text: #FCD34D;
-  --pill-prio-medium-border: rgba(245, 158, 11, 0.35);
+  --pill-prio-high-bg: rgba(234, 88, 12, 0.12);
+  --pill-prio-high-text: #C2410C;
+  --pill-prio-high-border: rgba(234, 88, 12, 0.32);
 
-  --pill-prio-high-bg: rgba(249, 115, 22, 0.15);
-  --pill-prio-high-text: #FDBA74;
-  --pill-prio-high-border: rgba(249, 115, 22, 0.35);
+  --pill-prio-critical-bg: rgba(220, 38, 38, 0.12);
+  --pill-prio-critical-text: #B91C1C;
+  --pill-prio-critical-border: rgba(220, 38, 38, 0.32);
 
-  --pill-prio-critical-bg: rgba(239, 68, 68, 0.18);
-  --pill-prio-critical-text: #FCA5A5;
-  --pill-prio-critical-border: rgba(239, 68, 68, 0.4);
+  /* ── Semantic - Status Pills (Light Mode) ────────────────────── */
+  --pill-status-reported-bg: #F1F5F9;
+  --pill-status-reported-text: #334155;
+  --pill-status-reported-border: #CBD5E1;
 
-  /* Semantic - Status Pills */
-  --pill-status-reported-bg: rgba(119, 130, 141, 0.18);
-  --pill-status-reported-text: #CBD5E1;
-  --pill-status-reported-border: rgba(119, 130, 141, 0.35);
+  --pill-status-under_review-bg: rgba(217, 119, 6, 0.12);
+  --pill-status-under_review-text: #B45309;
+  --pill-status-under_review-border: rgba(217, 119, 6, 0.30);
 
-  --pill-status-assigned-bg: rgba(1, 174, 253, 0.16);
-  --pill-status-assigned-text: #7DD3FC;
-  --pill-status-assigned-border: rgba(1, 174, 253, 0.35);
+  --pill-status-assigned-bg: rgba(2, 132, 199, 0.12);
+  --pill-status-assigned-text: #0369A1;
+  --pill-status-assigned-border: rgba(2, 132, 199, 0.30);
 
-  --pill-status-in_progress-bg: rgba(245, 158, 11, 0.15);
-  --pill-status-in_progress-text: #FCD34D;
-  --pill-status-in_progress-border: rgba(245, 158, 11, 0.35);
+  --pill-status-in_progress-bg: rgba(15, 118, 110, 0.12);
+  --pill-status-in_progress-text: #0F766E;
+  --pill-status-in_progress-border: rgba(15, 118, 110, 0.32);
 
-  --pill-status-resolved-bg: rgba(16, 185, 129, 0.16);
-  --pill-status-resolved-text: #6EE7B7;
-  --pill-status-resolved-border: rgba(16, 185, 129, 0.35);
+  --pill-status-resolved-bg: rgba(22, 163, 74, 0.12);
+  --pill-status-resolved-text: #15803D;
+  --pill-status-resolved-border: rgba(22, 163, 74, 0.30);
 
-  /* Semantic - Danger Actions */
-  --danger-bg: rgba(239, 68, 68, 0.15);
-  --danger-text: #FCA5A5;
-  --danger-border: rgba(239, 68, 68, 0.35);
-  --danger-solid: #EF4444;
-  --danger-solid-hover: #DC2626;
+  --pill-status-cancelled-bg: rgba(100, 116, 139, 0.12);
+  --pill-status-cancelled-text: #475569;
+  --pill-status-cancelled-border: rgba(100, 116, 139, 0.28);
 
-  /* Shadows for subtle elevation */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+  /* ── Semantic - Danger Actions ───────────────────────────────── */
+  --danger-bg: rgba(220, 38, 38, 0.10);
+  --danger-text: #B91C1C;
+  --danger-border: rgba(220, 38, 38, 0.30);
+  --danger-solid: #DC2626;
+  --danger-solid-hover: #B91C1C;
 
-  /* Layout dimensions */
+  /* ── Shadows for subtle elevation ────────────────────────────── */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.14);
+
+  /* ── Layout dimensions ───────────────────────────────────────── */
   --sidebar-width: 240px;
-  --topbar-height: 52px;
-  --content-max-width: 1200px;
+  --topbar-height: 56px;
+  --content-max-width: 1240px;
   --form-max-width: 560px;
 }
 
@@ -206,27 +216,119 @@
   }
 }
 
-
 /* ── Optional Dark Theme Toggle ────────────────────────────────── */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0C1117;
-  --nav: #0A1118;
-  --panel: #0D151D;
-  --card: #111C26;
-  --card-elevated: #14212C;
-  --input: #101922;
-  --border: #243442;
-  --border-subtle: #1C2A35;
+  --bg: #0B1218;
+  --nav: #0E1720;
+  --panel: #101B25;
+  --card: #13202B;
+  --card-elevated: #182734;
+  --input: #0E1720;
+  --border: #233545;
+  --border-subtle: #1D2D3B;
   --primary: #14B8A6;
   --primary-hover: #2DD4BF;
-  --text: #F4F7FA;
-  --text-secondary: #B8C3CE;
-  --text-muted: #8997A5;
-  --bg-surface-subdued: #10151A;
-  --bg-surface-hover: #1E262E;
-  --bg-surface-active: #222C35;
-  --bg-hover: #1E262E;
-  --text-inverse: #0C1117;
-  --nav-active-bg: rgba(20, 184, 166, 0.15);
+  --amber-accent: #F59E0B;
+  --cyan-primary: #14B8A6;
+  --cyan-bright: #2DD4BF;
+  --text: #F1F5F9;
+  --text-secondary: #B8C4D0;
+  --text-muted: #8899A8;
+
+  --color-critical: #F87171;
+  --color-high: #FB923C;
+  --color-medium: #FACC15;
+  --color-low: #4ADE80;
+  --color-success: #22C55E;
+  --color-info: #38BDF8;
+  --color-team: #14B8A6;
+
+  --bg-surface-subdued: #0F1922;
+  --bg-surface-hover: #1A2936;
+  --bg-surface-active: #213444;
+  --bg-subtle: #16232F;
+  --bg-hover: #1A2936;
+  --border-hover: #334A5E;
+  --text-inverse: #0B1218;
+  --accent-subdued: rgba(20, 184, 166, 0.16);
+  --accent-focus-ring: rgba(20, 184, 166, 0.32);
+  --nav-active-bg: rgba(20, 184, 166, 0.16);
+
+  --tint-red-bg: rgba(248, 113, 113, 0.12);
+  --tint-red-border: rgba(248, 113, 113, 0.28);
+  --tint-red-icon-bg: rgba(248, 113, 113, 0.20);
+  --tint-red-icon: #F87171;
+
+  --tint-amber-bg: rgba(245, 158, 11, 0.12);
+  --tint-amber-border: rgba(245, 158, 11, 0.28);
+  --tint-amber-icon-bg: rgba(245, 158, 11, 0.20);
+  --tint-amber-icon: #F59E0B;
+
+  --tint-green-bg: rgba(34, 197, 94, 0.12);
+  --tint-green-border: rgba(34, 197, 94, 0.28);
+  --tint-green-icon-bg: rgba(34, 197, 94, 0.20);
+  --tint-green-icon: #4ADE80;
+
+  --tint-blue-bg: rgba(20, 184, 166, 0.12);
+  --tint-blue-border: rgba(20, 184, 166, 0.28);
+  --tint-blue-icon-bg: rgba(20, 184, 166, 0.20);
+  --tint-blue-icon: #2DD4BF;
+
+  --tint-purple-bg: rgba(167, 139, 250, 0.12);
+  --tint-purple-border: rgba(167, 139, 250, 0.28);
+  --tint-purple-icon-bg: rgba(167, 139, 250, 0.20);
+  --tint-purple-icon: #A78BFA;
+
+  --pill-prio-pending-bg: rgba(148, 163, 184, 0.15);
+  --pill-prio-pending-text: #CBD5E1;
+  --pill-prio-pending-border: rgba(148, 163, 184, 0.30);
+
+  --pill-prio-low-bg: rgba(34, 197, 94, 0.15);
+  --pill-prio-low-text: #86EFAC;
+  --pill-prio-low-border: rgba(34, 197, 94, 0.35);
+
+  --pill-prio-medium-bg: rgba(250, 204, 21, 0.15);
+  --pill-prio-medium-text: #FDE047;
+  --pill-prio-medium-border: rgba(250, 204, 21, 0.35);
+
+  --pill-prio-high-bg: rgba(251, 146, 60, 0.15);
+  --pill-prio-high-text: #FDBA74;
+  --pill-prio-high-border: rgba(251, 146, 60, 0.35);
+
+  --pill-prio-critical-bg: rgba(248, 113, 113, 0.18);
+  --pill-prio-critical-text: #FCA5A5;
+  --pill-prio-critical-border: rgba(248, 113, 113, 0.40);
+
+  --pill-status-reported-bg: rgba(148, 163, 184, 0.16);
+  --pill-status-reported-text: #CBD5E1;
+  --pill-status-reported-border: rgba(148, 163, 184, 0.32);
+
+  --pill-status-under_review-bg: rgba(245, 158, 11, 0.16);
+  --pill-status-under_review-text: #FCD34D;
+  --pill-status-under_review-border: rgba(245, 158, 11, 0.35);
+
+  --pill-status-assigned-bg: rgba(56, 189, 248, 0.16);
+  --pill-status-assigned-text: #7DD3FC;
+  --pill-status-assigned-border: rgba(56, 189, 248, 0.35);
+
+  --pill-status-in_progress-bg: rgba(20, 184, 166, 0.16);
+  --pill-status-in_progress-text: #5EEAD4;
+  --pill-status-in_progress-border: rgba(20, 184, 166, 0.35);
+
+  --pill-status-resolved-bg: rgba(34, 197, 94, 0.16);
+  --pill-status-resolved-text: #86EFAC;
+  --pill-status-resolved-border: rgba(34, 197, 94, 0.35);
+
+  --pill-status-cancelled-bg: rgba(148, 163, 184, 0.14);
+  --pill-status-cancelled-text: #94A3B8;
+  --pill-status-cancelled-border: rgba(148, 163, 184, 0.28);
+
+  --danger-bg: rgba(239, 68, 68, 0.16);
+  --danger-text: #FCA5A5;
+  --danger-border: rgba(239, 68, 68, 0.35);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.40);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.60);
 }

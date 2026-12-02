@@ -4,6 +4,9 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  BarChart,
+  Bar,
+  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -20,28 +23,37 @@ import {
   TrendingUp,
   Flame,
   ArrowRight,
-  ShieldAlert,
+  FileSearch,
   Users,
   MapPin,
   AlertCircle,
+  ShieldCheck,
+  BarChart3,
 } from 'lucide-react';
 import { api } from '../api';
 import {
   Table,
   Badge,
+  SlaChip,
   Card,
   Button,
-  EmptyState,
-  SkeletonTableRow,
   Skeleton,
+  SkeletonTableRow,
   StatCard,
   formatRelativeTime,
   formatFullTime,
 } from '../components/ui';
+import {
+  getCategoryMeta,
+  getCategoryLabel,
+  normalizeCategoryKey,
+  getSeverityLabel,
+} from '../config/domain';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
+  const [slaStats, setSlaStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -50,12 +62,28 @@ export default function AdminDashboard() {
   const fetchOverview = useCallback(async (manual = false) => {
     if (manual) setIsRefreshing(true);
     try {
-      const res = await api.get('/admin/overview');
-      setData(res);
+      const [overviewRes, slaRes] = await Promise.allSettled([
+        api.get('/admin/overview'),
+        api.get('/stats/sla'),
+      ]);
+
+      if (overviewRes.status === 'fulfilled') {
+        setData(overviewRes.value);
+        setError(null);
+      } else {
+        throw overviewRes.reason;
+      }
+
+      if (slaRes.status === 'fulfilled' && slaRes.value && typeof slaRes.value.compliance_pct === 'number') {
+        setSlaStats(slaRes.value);
+      } else {
+        // Gracefully hide SLA StatCard if endpoint returns 404 on older backend
+        setSlaStats(null);
+      }
+
       setLastUpdated(new Date());
-      setError(null);
     } catch (err) {
-      setError(err.message || 'Unable to load operational dashboard metrics.');
+      setError(err.message || 'Unable to load municipal dashboard metrics.');
     } finally {
       setLoading(false);
       if (manual) setIsRefreshing(false);
@@ -64,14 +92,12 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     fetchOverview();
-    // 30-second polling
     const timer = setInterval(() => {
       fetchOverview();
     }, 30000);
     return () => clearInterval(timer);
   }, [fetchOverview]);
 
-  // Format YYYY-MM-DD for XAxis and Tooltips
   const formatDateLabel = (dStr) => {
     if (!dStr) return '';
     const parts = dStr.split('-');
@@ -95,29 +121,49 @@ export default function AdminDashboard() {
     return chartData.reduce((sum, item) => sum + (item.count || 0), 0);
   }, [chartData]);
 
-  // Formatted last updated time hh:mm:ss
+  // Aggregate by normalized CivicPulse category so both old and new backend shapes render cleanly
+  const categoryChartData = useMemo(() => {
+    const raw = data?.by_category || {};
+    const agg = new Map();
+    Object.entries(raw).forEach(([catKey, count]) => {
+      const norm = normalizeCategoryKey(catKey);
+      agg.set(norm, (agg.get(norm) || 0) + (Number(count) || 0));
+    });
+    return Array.from(agg.entries())
+      .map(([key, count]) => {
+        const meta = getCategoryMeta(key);
+        return {
+          key,
+          name: meta.label,
+          icon: meta.icon,
+          color: meta.color,
+          count,
+        };
+      })
+      .sort((a, b) => b.count - a.count);
+  }, [data?.by_category]);
+
   const formattedTime = lastUpdated
     ? lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
     : '—';
 
-  // ── Custom Dark Tooltip ────────────────────────────────────────
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       return (
         <div
           style={{
-            backgroundColor: '#0D151D',
-            border: '1px solid #243442',
+            backgroundColor: 'var(--panel)',
+            border: '1px solid var(--border)',
             padding: '8px 12px',
             borderRadius: 8,
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.45)',
+            boxShadow: 'var(--shadow-md)',
           }}
         >
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 2 }}>
             {label}
           </div>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#22C7FF' }}>
-            {payload[0].value} incident{payload[0].value === 1 ? '' : 's'}
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--primary)' }}>
+            {payload[0].value} issue{payload[0].value === 1 ? '' : 's'}
           </div>
         </div>
       );
@@ -127,7 +173,6 @@ export default function AdminDashboard() {
 
   return (
     <div>
-      {/* Page Header with 30s Polling Indicator */}
       <div
         style={{
           display: 'flex',
@@ -139,9 +184,9 @@ export default function AdminDashboard() {
         }}
       >
         <div>
-          <h1 className="ui-page-title">Operations Dashboard</h1>
+          <h1 className="ui-page-title">Municipal Dispatch Dashboard</h1>
           <p className="ui-page-desc">
-            Real-time incident telemetry, emergency trends, and rapid triage command.
+            Real-time urban issue telemetry, SLA compliance, and ward crew dispatch overview.
           </p>
         </div>
 
@@ -184,7 +229,6 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Error State */}
       {error && !loading && (
         <Card
           style={{
@@ -212,7 +256,7 @@ export default function AdminDashboard() {
         </Card>
       )}
 
-      {/* 5 Tinted StatCards (Total, Pending, Active, Resolved, Critical) */}
+      {/* KPI StatCards (+ SLA Compliance StatCard when GET /stats/sla succeeds) */}
       {loading ? (
         <div className="global-stat-row" style={{ marginBottom: 16 }}>
           {[1, 2, 3, 4, 5].map((i) => (
@@ -226,97 +270,100 @@ export default function AdminDashboard() {
                 <Skeleton width="48px" height="24px" />
                 <Skeleton width="90px" height="13px" />
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-                <Skeleton width="50px" height="13px" />
-                <Skeleton width="65px" height="11px" />
-              </div>
             </div>
           ))}
         </div>
       ) : (
         <section
           className="global-stat-row"
-          style={{ marginBottom: 16 }}
-          aria-label="Operations KPI Metrics"
+          style={{
+            marginBottom: 16,
+            gridTemplateColumns: slaStats ? 'repeat(auto-fit, minmax(190px, 1fr))' : undefined,
+          }}
+          aria-label="Municipal KPI Metrics"
         >
-          {/* 1. Total (Blue / Cyan Tint) */}
           <StatCard
             id="stat-card-total-incidents"
             variant="blue"
             icon={Inbox}
             value={(data?.total_incidents ?? 0).toLocaleString()}
-            label="Total Incidents"
+            label="Total Issues"
             captionTop="All time"
-            captionBottom="all records"
+            captionBottom="city records"
             onClick={() => navigate('/admin/incidents')}
-            ariaLabel="Total Incidents: click to view in Incident Management"
+            ariaLabel="Total Issues: click to view in Issues"
           />
 
-          {/* 2. Pending (Amber Tint) */}
           <StatCard
             id="stat-card-pending-reports"
             variant="amber"
             icon={Clock}
             value={(data?.pending_reports ?? 0).toLocaleString()}
-            label="Pending"
-            captionTop="Awaiting"
-            captionBottom="triage check"
+            label="Awaiting Triage"
+            captionTop="Queue"
+            captionBottom="needs review"
             onClick={() => navigate('/admin/incidents?status=pending')}
-            ariaLabel="Pending Reports: click to filter Incident Management"
           />
 
-          {/* 3. Active (Purple Tint) */}
           <StatCard
             id="stat-card-active-emergencies"
             variant="purple"
             icon={Zap}
             value={(data?.active_emergencies ?? 0).toLocaleString()}
-            label="Active"
-            captionTop="In action"
-            captionBottom="units dispatched"
+            label="Active Repairs"
+            captionTop="Dispatched"
+            captionBottom="crews on site"
             onClick={() => navigate('/admin/incidents?status=active')}
-            ariaLabel="Active Emergencies: click to filter Incident Management"
           />
 
-          {/* 4. Resolved (Green Tint) */}
           <StatCard
             id="stat-card-resolved-cases"
             variant="green"
             icon={CheckCircle2}
             value={(data?.resolved_cases ?? 0).toLocaleString()}
-            label="Resolved"
+            label="Fixed"
             captionTop="Closed"
-            captionBottom="stabilized"
+            captionBottom="verified"
             onClick={() => navigate('/admin/incidents?status=resolved')}
-            ariaLabel="Resolved Cases: click to filter Incident Management"
           />
 
-          {/* 5. Critical (Red Tint) */}
           <StatCard
             id="stat-card-critical-alerts"
             variant="red"
             icon={AlertTriangle}
             value={(data?.critical_alerts ?? 0).toLocaleString()}
-            label="Critical"
-            captionTop="Urgent"
-            captionBottom="high triage"
+            label={getSeverityLabel('critical')}
+            captionTop="Priority"
+            captionBottom="high severity"
             captionTopColor="var(--color-critical)"
             onClick={() => navigate('/admin/incidents?priority=critical')}
-            ariaLabel="Critical Alerts: click to filter Incident Management"
           />
+
+          {slaStats && (
+            <StatCard
+              id="stat-card-sla-compliance"
+              variant={slaStats.compliance_pct >= 85 ? 'green' : slaStats.compliance_pct >= 65 ? 'amber' : 'red'}
+              icon={ShieldCheck}
+              value={`${Math.round(slaStats.compliance_pct)}%`}
+              label="SLA Compliance"
+              captionTop={slaStats.avg_resolution_hours != null ? `${slaStats.avg_resolution_hours}h avg` : 'Tracked'}
+              captionBottom={`${slaStats.total_breached ?? 0} breached`}
+              captionTopColor={slaStats.total_breached > 0 ? 'var(--color-critical)' : 'var(--color-success)'}
+              onClick={() => navigate('/admin/incidents')}
+            />
+          )}
         </section>
       )}
 
-      {/* Incident Trend Chart & Category Breakdown Row */}
+      {/* 14-Day Issue Volume & Category Distribution Chart */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: '2fr 1fr',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
           gap: 16,
           marginBottom: 20,
         }}
       >
-        {/* Trend Area Chart (Recharts) */}
         <Card style={{ padding: 20 }}>
           <div
             style={{
@@ -331,20 +378,20 @@ export default function AdminDashboard() {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <TrendingUp size={18} color="var(--primary)" />
-                <h2 style={{ fontSize: 15, fontWeight: 600 }}>14-Day Incident Volume</h2>
+                <h2 style={{ fontSize: 15, fontWeight: 600 }}>14-Day Issue Volume</h2>
               </div>
               <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                Daily reported emergency distribution over the past two weeks ({total14DayCount} total)
+                Daily citizen reports submitted over the past two weeks ({total14DayCount} total)
               </p>
             </div>
             <span
               style={{
                 fontSize: 11,
                 color: 'var(--text-muted)',
-                background: 'var(--panel)',
+                background: 'var(--bg-surface-subdued)',
                 padding: '4px 8px',
                 borderRadius: 4,
-                border: '1px solid var(--border-subtle)',
+                border: '1px solid var(--border)',
               }}
             >
               14 Days Trend
@@ -352,18 +399,7 @@ export default function AdminDashboard() {
           </div>
 
           {loading ? (
-            <div
-              style={{
-                height: 220,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: 'var(--bg-surface-hover)',
-                borderRadius: 8,
-              }}
-            >
-              <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading telemetry trend...</span>
-            </div>
+            <Skeleton height="220px" width="100%" />
           ) : chartData.length === 0 ? (
             <div
               style={{
@@ -375,36 +411,36 @@ export default function AdminDashboard() {
                 fontSize: 13,
               }}
             >
-              No trend telemetry recorded in the last 14 days
+              No trend data recorded in the last 14 days
             </div>
           ) : (
             <div style={{ width: '100%', height: 220 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1C2A35" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis
                     dataKey="label"
-                    stroke="#8997A5"
+                    stroke="var(--text-muted)"
                     fontSize={11}
                     tickLine={false}
-                    axisLine={{ stroke: '#243442' }}
+                    axisLine={{ stroke: 'var(--border)' }}
                   />
                   <YAxis
-                    stroke="#8997A5"
+                    stroke="var(--text-muted)"
                     fontSize={11}
                     allowDecimals={false}
                     tickLine={false}
-                    axisLine={{ stroke: '#243442' }}
+                    axisLine={{ stroke: 'var(--border)' }}
                   />
                   <Tooltip content={<CustomTooltip />} />
                   <Area
                     type="monotone"
                     dataKey="count"
-                    stroke="#01AEFD"
-                    strokeWidth={2}
-                    fill="rgba(1, 174, 253, 0.12)"
-                    dot={{ r: 2.5, fill: '#01AEFD' }}
-                    activeDot={{ r: 5, fill: '#22C7FF', stroke: '#0C1117', strokeWidth: 2 }}
+                    stroke="#0F766E"
+                    strokeWidth={2.5}
+                    fill="rgba(15, 118, 110, 0.14)"
+                    dot={{ r: 3, fill: '#0F766E' }}
+                    activeDot={{ r: 5, fill: '#D97706', stroke: '#FFFFFF', strokeWidth: 2 }}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -412,94 +448,87 @@ export default function AdminDashboard() {
           )}
         </Card>
 
-        {/* Count by Category Snapshot */}
+        {/* Category Distribution Chart (Recharts BarChart) */}
         <Card style={{ padding: 20 }}>
           <div style={{ marginBottom: 14 }}>
-            <h2 style={{ fontSize: 15, fontWeight: 600 }}>Incidents by Category</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <BarChart3 size={18} color="var(--amber-accent)" />
+              <h2 style={{ fontSize: 15, fontWeight: 600 }}>Issues by Category</h2>
+            </div>
             <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-              Breakdown across emergency response sectors
+              Distribution across municipal service categories
             </p>
           </div>
 
           {loading ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {[1, 2, 3, 4, 5].map((i) => (
-                <div
-                  key={i}
-                  style={{ height: 26, background: 'var(--bg-surface-hover)', borderRadius: 4 }}
-                />
-              ))}
+            <Skeleton height="220px" width="100%" />
+          ) : categoryChartData.length === 0 ? (
+            <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+              No category metrics available
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {Object.entries(data?.by_category || {}).map(([cat, count]) => {
-                const total = data?.total_incidents || 1;
-                const pct = Math.round((count / total) * 100);
-                const colors = {
-                  rescue: '#F04438',
-                  medical: '#01AEFD',
-                  food_water: '#F59E0B',
-                  shelter: '#22C55E',
-                  other: '#A855F7',
-                };
-                const color = colors[cat] || '#8997A5';
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ width: '100%', height: 170 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={categoryChartData} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                    <XAxis
+                      dataKey="name"
+                      stroke="var(--text-muted)"
+                      fontSize={10}
+                      tickLine={false}
+                      axisLine={{ stroke: 'var(--border)' }}
+                      interval={0}
+                      tickFormatter={(v) => (v.length > 10 ? `${v.slice(0, 9)}…` : v)}
+                    />
+                    <YAxis
+                      stroke="var(--text-muted)"
+                      fontSize={11}
+                      allowDecimals={false}
+                      tickLine={false}
+                      axisLine={{ stroke: 'var(--border)' }}
+                    />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Bar dataKey="count" radius={[6, 6, 0, 0]} cursor="pointer" onClick={(entry) => entry?.key && navigate(`/admin/incidents?category=${entry.key}`)}>
+                      {categoryChartData.map((entry) => (
+                        <Cell key={entry.key} fill={entry.color} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
 
-                return (
-                  <div
-                    key={cat}
-                    onClick={() => navigate(`/admin/incidents?category=${cat}`)}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {categoryChartData.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => navigate(`/admin/incidents?category=${item.key}`)}
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      fontSize: 11,
+                      padding: '3px 8px',
+                      borderRadius: 999,
+                      background: 'var(--bg-surface-subdued)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text-secondary)',
                       cursor: 'pointer',
-                      padding: '6px 8px',
-                      borderRadius: 6,
-                      transition: 'background 0.15s ease',
                     }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-surface-hover)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                   >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontSize: 12,
-                        marginBottom: 4,
-                      }}
-                    >
-                      <span style={{ textTransform: 'capitalize', fontWeight: 500 }}>
-                        {cat.replace(/_/g, ' ')}
-                      </span>
-                      <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
-                        {count}{' '}
-                        <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>({pct}%)</span>
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        width: '100%',
-                        height: 5,
-                        backgroundColor: 'var(--panel)',
-                        borderRadius: 3,
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: `${pct}%`,
-                          height: '100%',
-                          backgroundColor: color,
-                          borderRadius: 3,
-                        }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: item.color }} />
+                    <span>{item.name}:</span>
+                    <strong style={{ color: 'var(--text-primary)' }}>{item.count}</strong>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </Card>
       </div>
 
-      {/* Critical Incidents Needing Attention */}
+      {/* Hazard / Critical Issues Needing Attention */}
       <div style={{ marginBottom: 20 }}>
         <div
           style={{
@@ -512,7 +541,7 @@ export default function AdminDashboard() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Flame size={18} color="var(--color-critical)" />
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>
-              Critical Incidents Needing Attention
+              Hazard Issues Needing Immediate Dispatch
             </h2>
             {data?.critical_incidents?.length > 0 && (
               <span
@@ -521,9 +550,9 @@ export default function AdminDashboard() {
                   borderRadius: 12,
                   fontSize: 11,
                   fontWeight: 600,
-                  background: 'rgba(240, 68, 56, 0.15)',
-                  color: '#F04438',
-                  border: '1px solid rgba(240, 68, 56, 0.3)',
+                  background: 'var(--tint-red-bg)',
+                  color: 'var(--color-critical)',
+                  border: '1px solid var(--tint-red-border)',
                 }}
               >
                 {data.critical_incidents.length} active
@@ -536,7 +565,7 @@ export default function AdminDashboard() {
             size="sm"
             onClick={() => navigate('/admin/incidents?priority=critical')}
           >
-            Manage all critical ({data?.critical_alerts ?? 0}) &rarr;
+            View all hazard ({data?.critical_alerts ?? 0}) &rarr;
           </Button>
         </div>
 
@@ -545,11 +574,11 @@ export default function AdminDashboard() {
             <Table compact>
               <thead>
                 <tr>
-                  <th style={{ width: 70 }}>ID</th>
+                  <th style={{ width: 80 }}>ID</th>
                   <th>Category</th>
                   <th>Location</th>
-                  <th>Affected</th>
-                  <th>Status</th>
+                  <th>Impacted</th>
+                  <th>Status &amp; SLA</th>
                   <th>Reported</th>
                   <th style={{ width: 90, textAlign: 'right' }}>Actions</th>
                 </tr>
@@ -569,10 +598,10 @@ export default function AdminDashboard() {
               style={{ margin: '0 auto 10px' }}
             />
             <p style={{ fontWeight: 600, fontSize: 15, color: 'var(--text-primary)', marginBottom: 4 }}>
-              No critical incidents needing attention
+              No hazard-level issues pending
             </p>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-              All critical severity emergencies have been resolved or mitigated.
+              All high-severity civic hazards have been dispatched or fixed.
             </p>
           </Card>
         ) : (
@@ -580,74 +609,83 @@ export default function AdminDashboard() {
             <Table compact hoverable>
               <thead>
                 <tr>
-                  <th style={{ width: 70 }}>ID</th>
+                  <th style={{ width: 90 }}>ID</th>
                   <th>Category</th>
                   <th>Location</th>
-                  <th>Affected</th>
-                  <th>Status</th>
+                  <th>Impacted</th>
+                  <th>Status &amp; SLA</th>
                   <th>Reported</th>
                   <th style={{ width: 90, textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {data.critical_incidents.map((incident) => (
-                  <tr
-                    key={incident.id}
-                    onClick={() => navigate(`/admin/incidents/${incident.id}`)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#F04438' }}>
-                      #{incident.id}
-                    </td>
-                    <td style={{ textTransform: 'capitalize' }}>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '2px 8px',
-                          borderRadius: 'var(--radius-sm)',
-                          background: 'rgba(240, 68, 56, 0.12)',
-                          color: '#F04438',
-                          fontSize: 'var(--text-xs)',
-                          fontWeight: 500,
-                        }}
-                      >
-                        {incident.category?.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-                    <td
-                      style={{
-                        maxWidth: 240,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                      title={incident.location_text || incident.address}
+                {data.critical_incidents.map((incident) => {
+                  const catMeta = getCategoryMeta(incident.category);
+                  return (
+                    <tr
+                      key={incident.id}
+                      onClick={() => navigate(`/admin/incidents/${incident.id}`)}
+                      style={{ cursor: 'pointer' }}
                     >
-                      {incident.location_text || incident.address || '—'}
-                    </td>
-                    <td style={{ fontWeight: 500 }}>
-                      {incident.people_affected != null
-                        ? incident.people_affected
-                        : (incident.affected_count != null ? incident.affected_count : '—')}
-                    </td>
-                    <td>
-                      <Badge variant={incident.status}>{incident.status}</Badge>
-                    </td>
-                    <td title={formatFullTime(incident.created_at)}>
-                      {formatRelativeTime(incident.created_at)}
-                    </td>
-                    <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        icon={Eye}
-                        onClick={() => navigate(`/admin/incidents/${incident.id}`)}
+                      <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--color-critical)' }}>
+                        {incident.public_code || `#${incident.id}`}
+                      </td>
+                      <td>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            padding: '2px 8px',
+                            borderRadius: 'var(--radius-sm)',
+                            background: catMeta.bg,
+                            color: catMeta.color,
+                            fontSize: 'var(--text-xs)',
+                            fontWeight: 600,
+                          }}
+                        >
+                          <span>{catMeta.icon}</span>
+                          <span>{getCategoryLabel(incident.category, incident.category_label)}</span>
+                        </span>
+                      </td>
+                      <td
+                        style={{
+                          maxWidth: 240,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                        title={incident.location_text || incident.address}
                       >
-                        Manage
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                        {incident.location_text || incident.address || '—'}
+                      </td>
+                      <td style={{ fontWeight: 500 }}>
+                        {incident.people_affected != null
+                          ? incident.people_affected
+                          : (incident.affected_count != null ? incident.affected_count : '—')}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <Badge variant="status" value={incident.status} label={incident.status_label} size="sm" />
+                          <SlaChip incident={incident} size="sm" />
+                        </div>
+                      </td>
+                      <td title={formatFullTime(incident.created_at)}>
+                        {formatRelativeTime(incident.created_at)}
+                      </td>
+                      <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={Eye}
+                          onClick={() => navigate(`/admin/incidents/${incident.id}`)}
+                        >
+                          Manage
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </Table>
           </Card>
@@ -674,7 +712,7 @@ export default function AdminDashboard() {
                   width: 36,
                   height: 36,
                   borderRadius: 'var(--radius-md)',
-                  background: 'rgba(1, 174, 253, 0.12)',
+                  background: 'var(--accent-subdued)',
                   color: 'var(--primary)',
                   display: 'flex',
                   alignItems: 'center',
@@ -684,9 +722,9 @@ export default function AdminDashboard() {
                 <MapPin size={18} />
               </div>
               <div>
-                <h3 style={{ fontSize: 14, fontWeight: 600 }}>Live Disaster Map</h3>
+                <h3 style={{ fontSize: 14, fontWeight: 600 }}>City Map</h3>
                 <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  GIS spatial deployment &amp; markers
+                  Issue pins, SLA breaches &amp; crew GPS
                 </p>
               </div>
             </div>
@@ -706,7 +744,7 @@ export default function AdminDashboard() {
                   width: 36,
                   height: 36,
                   borderRadius: 'var(--radius-md)',
-                  background: 'rgba(1, 174, 253, 0.12)',
+                  background: 'var(--accent-subdued)',
                   color: 'var(--primary)',
                   display: 'flex',
                   alignItems: 'center',
@@ -716,9 +754,9 @@ export default function AdminDashboard() {
                 <Users size={18} />
               </div>
               <div>
-                <h3 style={{ fontSize: 14, fontWeight: 600 }}>Rescue Teams &amp; Stock</h3>
+                <h3 style={{ fontSize: 14, fontWeight: 600 }}>Repair Crews</h3>
                 <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  Fleet units &amp; relief supplies
+                  Ward crews, skills &amp; fleet units
                 </p>
               </div>
             </div>
@@ -738,19 +776,19 @@ export default function AdminDashboard() {
                   width: 36,
                   height: 36,
                   borderRadius: 'var(--radius-md)',
-                  background: 'rgba(1, 174, 253, 0.12)',
+                  background: 'var(--accent-subdued)',
                   color: 'var(--primary)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <ShieldAlert size={18} />
+                <FileSearch size={18} />
               </div>
               <div>
-                <h3 style={{ fontSize: 14, fontWeight: 600 }}>Security &amp; Audit Trail</h3>
+                <h3 style={{ fontSize: 14, fontWeight: 600 }}>Audit Log</h3>
                 <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  Immutable event ledger &amp; alerts
+                  Immutable dispatch ledger &amp; citizen notices
                 </p>
               </div>
             </div>

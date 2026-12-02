@@ -1,32 +1,36 @@
 import { HeartPulse, Home, Package, Truck, Compass } from 'lucide-react';
+import { FEATURE_FLAGS } from '../../config/domain';
 
 export default function NearbyResources({ resources = [], className = '' }) {
-  if (!resources || resources.length === 0) {
+  const filtered = FEATURE_FLAGS.ENABLE_LEGACY_DISASTER_LAYERS
+    ? resources
+    : (resources || []).filter((r) => r.type === 'team' || r.type === 'response_team' || r.kind === 'team');
+
+  if (!filtered || filtered.length === 0) {
     return (
       <div className="nearby-resources-empty">
         <Compass size={18} className="nearby-empty-icon" />
-        <p>No registered resources within 5 km.</p>
+        <p>No active repair crews within 5 km.</p>
       </div>
     );
   }
 
   return (
-    <div className={`nearby-resources-list ${className}`} role="list" aria-label="Nearby emergency resources">
-      {resources.map((res) => {
+    <div className={`nearby-resources-list ${className}`} role="list" aria-label="Nearby repair crews">
+      {filtered.map((res) => {
         const isHospital = res.type === 'hospital';
         const isShelter = res.type === 'shelter';
         const isTeam = res.type === 'team' || res.type === 'response_team';
 
         const ResIcon = isHospital ? HeartPulse : isShelter ? Home : isTeam ? Truck : Package;
-        const tileColor = isHospital ? '#00BFFF' : isShelter ? '#22C55E' : isTeam ? '#0EA5FF' : '#A855F7';
+        const tileColor = isHospital ? '#0284C7' : isShelter ? '#16A34A' : isTeam ? 'var(--primary)' : '#D97706';
 
-        // Availability pill calculation
         let availStatus = 'available';
         let availText = 'Available';
 
         if (res.available === false || res.status === 'busy') {
           availStatus = 'full';
-          availText = 'Full';
+          availText = 'Dispatched';
         } else if (res.capacity && res.capacity < 15) {
           availStatus = 'limited';
           availText = 'Limited';
@@ -58,7 +62,10 @@ export default function NearbyResources({ resources = [], className = '' }) {
               <div className="panel-resource-name" title={res.name}>
                 {res.name}
               </div>
-              <div className="panel-resource-dist">{distLabel}</div>
+              <div className="panel-resource-dist">
+                {distLabel}
+                {res.ward ? ` · ${res.ward}` : ''}
+              </div>
             </div>
 
             <span className={`availability-pill availability-pill-${availStatus}`}>
